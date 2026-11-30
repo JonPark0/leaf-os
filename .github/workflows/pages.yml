@@ -53,6 +53,9 @@ jobs:
   build:
     name: Build
     needs: emulator
+    # The catalog and the update feed must go out even if the emulator does
+    # not build; that deploy then has no /emulator/ until the next one.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +76,7 @@ jobs:
           python3 tools/release/build_feed.py --tag "$tag" --zip "dl/leaf-os-${tag}-update.zip"             --notes "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" --out site
 
       - uses: actions/download-artifact@v4
+        if: needs.emulator.result == 'success'
         with:
           name: emulator
           path: site/emulator

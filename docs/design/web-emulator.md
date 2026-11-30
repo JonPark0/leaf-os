@@ -39,15 +39,15 @@ The firmware side needed one refactor: the boot sequence moved out of
 | Module | In the browser |
 |---|---|
 | display | full and partial refreshes go to the page with their kind; the page flashes on a full one |
-| touch, keys | the page reports pointer and the A/B buttons (arrow keys too); clamping and long-press / repeat timing as on the device |
-| NVS | `localStorage` (`leafos.nvs.*`) |
+| touch, keys | the page reports pointer and the A/B buttons (arrow keys too); clamping and long-press / repeat timing as on the device. Presses are queued, so a click shorter than a 16 ms tick still arrives as Down then Up |
+| NVS | `localStorage` (`leafos.nvs.*`). On GitHub Pages that storage belongs to `jonpark0.github.io`, which every project page of the account shares |
 | SD card | `/sd`, kept in IndexedDB; seeded with the sample books, the Lua apps and `/sd/.wifi.txt` |
-| Wi-Fi | a simulated station on the browser's own connection; three fixed networks in a scan |
+| Wi-Fi | a simulated station on the browser's own connection; a scan lists three fixed open networks, so the emulator never asks for (and never stores) a Wi-Fi password |
 | HTTP | `fetch()`: the catalog and update feed are on the same site; a Lua app's API must allow CORS |
 | RTC | the browser's local clock (설정 → 시간 offsets it for the session) |
 | power | the front-light is a glow drawn by the page; battery fixed at 76 %; 전원 끄기 leaves the last image, as e-paper does |
-| OTA | the update screen reads the feed; installing reports "not available in the browser" |
-| tasks | none: the loop yields to the page each 16 ms tick (Asyncify), so blocking calls such as `http.get` block as on the device |
+| OTA | the update screen reads the feed and compares versions; installing stops with "업데이트하지 못했습니다: task", because the updater runs on a task of its own and the browser has none |
+| tasks | none: the loop yields to the page each 16 ms tick (Asyncify), so blocking calls such as `http.get` block as on the device. Before a request the pending screen changes are flushed, as the device's render task would show them while the UI task waits |
 
 ## 3. The page (`web/shell`)
 
@@ -64,7 +64,13 @@ English from the browser's language.
   the browser build shows up there.
 - `pages.yml` builds it next to the catalog and the update feed and publishes
   it at `/emulator/`. It runs on every push to `main` that touches the
-  firmware, the apps, `web/` or the sample books.
+  firmware, the apps, `web/` or the sample books. If the emulator does not
+  build, the catalog and the feed are still published (without `/emulator/`
+  until the next deploy).
+- Releases (`v*` tags) do not wait for the browser build; pull requests and
+  `main` do.
+- cJSON and miniz's tinfl are downloaded at pinned versions, checked by
+  SHA-256, with three attempts.
 
 ## 5. Fidelity
 
@@ -81,6 +87,9 @@ What does not:
 - The scan list, signal strength and battery are fixed values.
 - A Lua app whose API does not allow cross-origin requests fails with
   "offline"-like errors in the browser only.
+- The C library clock is the browser's real UTC clock (`sys.now()` in Lua);
+  on the device it holds local time as if it were UTC. 설정 → 시간 moves the
+  status bar's clock for the session, not `sys.now()`.
 
 ## 6. Tests
 

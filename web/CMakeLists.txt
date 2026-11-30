@@ -31,15 +31,20 @@ set(DEPS "${CMAKE_BINARY_DIR}/deps")
 if(DEFINED ENV{SSL_CERT_FILE})
     set(CMAKE_TLS_CAINFO "$ENV{SSL_CERT_FILE}")
 endif()
+# file(DOWNLOAD) skips a file that already has the hash and re-fetches one
+# that does not (a partial or empty file from an earlier failure).
 function(fetch_dep url sha256)
     get_filename_component(name "${url}" NAME)
-    if(NOT EXISTS "${DEPS}/${name}")
-        file(DOWNLOAD "${url}" "${DEPS}/${name}" EXPECTED_HASH SHA256=${sha256} STATUS st)
+    foreach(attempt 1 2 3)
+        file(DOWNLOAD "${url}" "${DEPS}/${name}" EXPECTED_HASH SHA256=${sha256}
+             TIMEOUT 60 STATUS st)
         list(GET st 0 code)
-        if(NOT code EQUAL 0)
-            message(FATAL_ERROR "download failed: ${url}: ${st}")
+        if(code EQUAL 0)
+            return()
         endif()
-    endif()
+        message(WARNING "download ${attempt}/3 failed: ${url}: ${st}")
+    endforeach()
+    message(FATAL_ERROR "download failed: ${url}")
 endfunction()
 set(GH "https://raw.githubusercontent.com")
 fetch_dep("${GH}/DaveGamble/cJSON/v1.7.18/cJSON.c"
@@ -109,10 +114,14 @@ target_compile_options(leaf_os PRIVATE
 # --- the SD card -------------------------------------------------------------
 # Seeded on first run from what the build packs at /sd-seed (web/shell/leaf.js
 # copies it into the browser's storage at /sd): sample books and the Lua apps.
+# The copy is made when CMake configures; a change to any of those files
+# configures again.
 set(SD "${CMAKE_BINARY_DIR}/sd-seed")
 file(REMOVE_RECURSE "${SD}")
 file(MAKE_DIRECTORY "${SD}/Books" "${SD}/apps")
 file(GLOB SAMPLE_BOOKS "${ROOT}/examples/*.epub" "${ROOT}/examples/*.txt")
+file(GLOB_RECURSE APP_FILES "${ROOT}/apps/*")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SAMPLE_BOOKS} ${APP_FILES})
 file(COPY ${SAMPLE_BOOKS} DESTINATION "${SD}/Books")
 file(GLOB APP_DIRS LIST_DIRECTORIES true "${ROOT}/apps/*")
 foreach(d ${APP_DIRS})
@@ -123,6 +132,9 @@ endforeach()
 # The firmware's own headless provisioning (/sd/.wifi.txt, main.cpp) joins the
 # simulated network on the first boot.
 file(WRITE "${SD}/.wifi.txt" "Browser Wi-Fi\n\n")
+# Which build this seed came from, packed with it, so the page never marks a
+# card current against a newer version.txt than the seed it copied.
+file(WRITE "${SD}/.seed-version" "${LEAF_VERSION}\n")
 
 # --- link ----------------------------------------------------------------------
 set(LINK_FLAGS
@@ -135,15 +147,18 @@ set(LINK_FLAGS
     "--embed-file=${MAIN}/assets@/assets"
     "--preload-file=${SD}@/sd-seed")
 target_link_options(leaf_os PRIVATE ${LINK_FLAGS})
+# Packed files are link inputs too: relink when the seed or the assets change.
+file(GLOB_RECURSE SD_SEED_FILES "${SD}/*")
+file(GLOB EMBEDDED_ASSETS "${MAIN}/assets/*")
+set_property(TARGET leaf_os APPEND PROPERTY LINK_DEPENDS ${SD_SEED_FILES} ${EMBEDDED_ASSETS})
 set_target_properties(leaf_os PROPERTIES
     OUTPUT_NAME "leaf-os"
     SUFFIX ".js"
     RUNTIME_OUTPUT_DIRECTORY "${SITE}")
 
-# The page itself.
-file(GLOB SHELL_FILES CONFIGURE_DEPENDS "${WEB}/shell/*")
+# The page itself, copied on every build so an edit to web/shell/ shows up.
 file(WRITE "${CMAKE_BINARY_DIR}/version.txt" "${LEAF_VERSION}\n")
-add_custom_command(TARGET leaf_os POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${SHELL_FILES} "${CMAKE_BINARY_DIR}/version.txt" "${SITE}"
+add_custom_target(site_page ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${WEB}/shell" "${SITE}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_BINARY_DIR}/version.txt" "${SITE}"
     VERBATIM)

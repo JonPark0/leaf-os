@@ -92,6 +92,9 @@ jobs:
 
   web:
     name: Web build
+    # Not a gate for releases (release.yml runs this workflow for v* tags): the
+    # browser build is checked on every pull request and push to main instead.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
     container: emscripten/emsdk:4.0.10
     steps:
