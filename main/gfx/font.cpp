@@ -183,7 +183,7 @@ void Font::blit(core::Framebuffer& fb, int x, int y, const Glyph& g, uint8_t ink
                 const uint8_t cov = (srow[gx >> 2] >> (6 - 2 * (gx & 3))) & 3;
                 if (cov == 0) continue;
                 const uint8_t v = (ink == core::kBlack) ? cov
-                                  : (cov >= 2 ? ink : core::kLight);
+                                  : (cov >= 2 ? ink : static_cast<uint8_t>(core::kLight));
                 fb.setPixel(x + gx, py, v);
             }
         }
