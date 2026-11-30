@@ -23,9 +23,13 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 I18N_H = HERE.parent.parent / "main" / "core" / "i18n.h"
 
-# X(NAME, "korean", "english")  — tolerant of whitespace / line continuations
+# X(NAME, "korean", "english"). Between the parts there may be spaces and the
+# macro's line continuations (a backslash at the end of a line), as in the
+# entries whose English goes on the next line.
+_GAP = r'(?:\s|\\\n)*'
 ROW = re.compile(
-    r'X\(\s*([A-Z0-9_]+)\s*,\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)'
+    r'X\(' + _GAP + r'([A-Z0-9_]+)' + _GAP + ',' + _GAP + r'"((?:[^"\\]|\\.)*)"'
+    + _GAP + ',' + _GAP + r'"((?:[^"\\]|\\.)*)"' + _GAP + r'\)'
 )
 
 
