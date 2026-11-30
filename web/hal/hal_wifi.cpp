@@ -1,7 +1,8 @@
 // Browser: a simulated station. The page's own network connection is the
 // "Wi-Fi": joining any listed network succeeds while the browser is online,
 // and requests then go out through fetch() (hal_http). The scan shows a fixed
-// list so the Wi-Fi screen and its keyboard can be tried.
+// list of open networks: a password typed here would be kept in this site's
+// browser storage for nothing, so the emulator never asks for one.
 #include "hal_wifi.h"
 
 #include <cstring>
@@ -23,11 +24,12 @@ constexpr int64_t kScanUs = 1'200'000;
 struct FakeAp { const char* ssid; int8_t rssi; bool secured; };
 constexpr FakeAp kAps[] = {
     {"Browser Wi-Fi", -42, false},
-    {"LEAF-Home",     -58, true},
-    {"Office-5G",     -71, true},
+    {"LEAF-Home",     -58, false},
+    {"Office-5G",     -71, false},
 };
 
 Status   s_status = Status::Off;
+bool     s_want_conn = false;   // connect() asked to stay connected
 Status   s_reported = Status::Off;
 int64_t  s_join_at_us = 0;
 int64_t  s_scan_done_us = 0;
@@ -43,6 +45,7 @@ esp_err_t init() { return ESP_OK; }
 esp_err_t connect(const char* ssid, const char* /*pass*/)
 {
     if (ssid == nullptr || ssid[0] == '\0') return ESP_ERR_INVALID_ARG;
+    s_want_conn = true;
     s_status = Status::Connecting;
     s_join_at_us = hal::sys::nowUs() + kJoinUs;
     return ESP_OK;
@@ -57,6 +60,7 @@ esp_err_t connectSaved()
 
 void disconnect()
 {
+    s_want_conn = false;
     s_status = Status::Off;
     s_join_at_us = 0;
 }
@@ -107,6 +111,11 @@ bool poll()
         if (s_status == Status::Connected) s_ntp_pending = true;   // as after got-IP
     }
     if (s_status == Status::Connected && !js_online()) s_status = Status::Failed;
+    // Back online: rejoin, as the device's retry does when the AP returns.
+    if (s_status == Status::Failed && s_want_conn && js_online()) {
+        s_status = Status::Connecting;
+        s_join_at_us = now + kJoinUs;
+    }
     if (s_scanning && now >= s_scan_done_us) s_scanning = false;
     // The browser's clock is already right; a sync just counts as done.
     if (s_ntp_pending && s_status == Status::Connected) {

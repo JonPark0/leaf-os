@@ -10,6 +10,8 @@
 
 #include <emscripten.h>
 
+#include "display_manager.h"
+
 EM_JS_DEPS(leaf_http, "$stringToNewUTF8");
 
 // Fetches `url`. Returns the HTTP status, or -1 with *err set (malloc'd).
@@ -60,6 +62,13 @@ struct Fetched {
 
 void fetchInto(Fetched& f, const std::string& url, int timeout_ms, int max_body)
 {
+    // On the device the render task keeps refreshing while the UI task waits
+    // here, so a screen that says "checking..." before a request shows it. The
+    // browser has one loop, suspended for the whole request: put pending
+    // changes on the screen first.
+    auto& dm = core::DisplayManager::instance();
+    if (dm.hasPending()) dm.flush();
+
     char* err = nullptr;
     f.status = js_fetch(url.c_str(), timeout_ms, max_body, &f.body, &f.len, &err);
     if (err) { f.error = err; std::free(err); }
@@ -113,15 +122,16 @@ Download download(const std::string& url, const std::string& path,
     FILE* out = std::fopen(path.c_str(), "wb");
     if (!out) {
         Download d;
-        d.error = "cannot write " + path;
+        d.error = "cannot write";
         return d;
     }
     Download d = stream(url, max_bytes, timeout_ms, [out](const char* data, size_t n) {
         return std::fwrite(data, 1, n, out) == n;
     });
+    if (d.error == "sink") d.error = "cannot write";   // as the device reports it
     if (std::fclose(out) != 0 && d.ok) {
         d.ok = false;
-        d.error = "cannot write " + path;
+        d.error = "cannot write";
     }
     return d;
 }
