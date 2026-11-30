@@ -2862,7 +2862,7 @@ registerProcessor('leaf-mic', LeafMic);
     const M = mod || overrides;
     const h16 = M && (M.HEAP16 || (M.HEAPU8 && new Int16Array(M.HEAPU8.buffer)));
     if (!h16) return 0;
-    const at = (ptr >>> 0) >> 1;
+    const at = (ptr >>> 0) >>> 1;
     const cap = mic.ring.length;
     const first = Math.min(n, cap - mic.head);
     h16.set(mic.ring.subarray(mic.head, mic.head + first), at);
@@ -2923,19 +2923,25 @@ registerProcessor('leaf-mic', LeafMic);
     if (gen !== mic.gen) { for (const t of stream.getTracks()) t.stop(); return; }
     const ac = audioContext();
     if (!ac) { for (const t of stream.getTracks()) t.stop(); throw new Error('this browser has no Web Audio'); }
-    mic.stream = stream;
-    mic.src = ac.createMediaStreamSource(stream);
+    // Built in locals and handed to `mic` only after the last await: a stop
+    // and a new start meanwhile own `mic` by then, and this start must drop
+    // only what it made.
+    const src = ac.createMediaStreamSource(stream);
     // A node is only run while something downstream pulls it: a silent gain
     // to the speakers does.
-    mic.sink = ac.createGain();
-    mic.sink.gain.value = 0;
-    mic.sink.connect(ac.destination);
+    const sink = ac.createGain();
+    sink.gain.value = 0;
+    sink.connect(ac.destination);
+    const dropOwn = () => {
+      for (const n of [src, sink]) { try { n.disconnect(); } catch (e) { /* gone */ } }
+      for (const t of stream.getTracks()) t.stop();
+    };
     let node = null;
     if (ac.audioWorklet && typeof AudioWorkletNode === 'function') {
       try {
         if (!micWorkletUrl) micWorkletUrl = URL.createObjectURL(new Blob([MIC_WORKLET], { type: 'text/javascript' }));
         await ac.audioWorklet.addModule(micWorkletUrl);
-        if (gen !== mic.gen) { micTeardown(); return; }
+        if (gen !== mic.gen) { dropOwn(); return; }
         node = new AudioWorkletNode(ac, 'leaf-mic', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
         node.port.onmessage = e => { if (gen === mic.gen) micInput(e.data, ac.sampleRate); };
       } catch (e) {
@@ -2947,9 +2953,12 @@ registerProcessor('leaf-mic', LeafMic);
       node = ac.createScriptProcessor(2048, 1, 1);
       node.onaudioprocess = e => { if (gen === mic.gen) micInput(e.inputBuffer.getChannelData(0), ac.sampleRate); };
     }
+    mic.stream = stream;
+    mic.src = src;
+    mic.sink = sink;
     mic.node = node;
-    mic.src.connect(node);
-    node.connect(mic.sink);
+    src.connect(node);
+    node.connect(sink);
     note(`mic: on, ${ac.sampleRate} Hz resampled to ${mic.rate} Hz`);
     setMicState('on');
   }
