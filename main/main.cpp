@@ -23,8 +23,10 @@
 #include "iconset.h"
 #include "lang_pack.h"
 #include "hal_board.h"
+#include "hal_buzzer.h"
 #include "hal_i2c.h"
 #include "hal_keys.h"
+#include "hal_led.h"
 #include "hal_ota.h"
 #include "hal_power.h"
 #include "hal_rtc.h"
@@ -118,6 +120,8 @@ void leafBoot()
     if (hal::board::init() != ESP_OK) die("board init failed");
     hal::power::init();
     hal::rtc::init();
+    if (hal::led::init() != ESP_OK)    ESP_LOGW(TAG, "status LED unavailable");
+    if (hal::buzzer::init() != ESP_OK) ESP_LOGW(TAG, "buzzer unavailable");
     // Seed the C library clock from the RTC so filesystem timestamps (e.g. the
     // reader's ".pos" sidecars, used to pin the most-recent book) are ordered
     // sensibly across reboots. The RTC holds local wall-clock; we feed it as-is
