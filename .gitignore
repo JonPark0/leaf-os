@@ -35,3 +35,7 @@ __pycache__/
 
 # App catalog build output (tools/apps/build_catalog.py)
 /site/
+
+# Emulator SD extras (web/tools/build_sd_extras.py)
+/sd-extras/
+/sd-extras-cache/

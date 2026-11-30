@@ -1,8 +1,9 @@
 name: Pages
 
 # The site holds the app catalog (catalog/v1/), the firmware update feed
-# (firmware/v1/) and the firmware running in the browser (emulator/). A deploy
-# replaces the whole site, so every run builds all three.
+# (firmware/v1/) and the firmware running in the browser (emulator/, with the
+# SD-card fonts and language packs it can install under emulator/sd-extras/).
+# A deploy replaces the whole site, so every run builds all of them.
 
 on:
   push:
@@ -14,6 +15,8 @@ on:
       - "web/**"
       - "examples/**"
       - "tools/apps/**"
+      - "tools/fontgen/**"
+      - "tools/langgen/**"
       - "tools/release/build_feed.py"
       - ".github/workflows/pages.yml"
   release:
@@ -50,9 +53,30 @@ jobs:
           path: build/web/site
           if-no-files-found: error
 
+  sd-extras:
+    name: SD fonts and language packs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # tags give the index its version
+
+      - name: Build
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r tools/fontgen/requirements.txt
+          .venv/bin/python web/tools/build_sd_extras.py --out sd-extras \
+            --version "$(git describe --tags --always)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sd-extras
+          path: sd-extras
+          if-no-files-found: error
+
   build:
     name: Build
-    needs: emulator
+    needs: [emulator, sd-extras]
     # The catalog and the update feed must go out even if the emulator does
     # not build; that deploy then has no /emulator/ until the next one.
     if: ${{ !cancelled() }}
@@ -80,6 +104,14 @@ jobs:
         with:
           name: emulator
           path: site/emulator
+
+      # Optional for the emulator: without it the page says fonts and
+      # languages are not part of this build.
+      - uses: actions/download-artifact@v4
+        if: needs.emulator.result == 'success' && needs.sd-extras.result == 'success'
+        with:
+          name: sd-extras
+          path: site/emulator/sd-extras
 
       - uses: actions/upload-pages-artifact@v3
         with:
