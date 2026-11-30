@@ -146,6 +146,10 @@ USE_LED = 状态指示灯
 USE_BUZZER = 蜂鸣器
 USE_IMU = 运动传感器
 USE_MIC = 麦克风
+MIC_ASK = 此应用想要使用麦克风。
+MIC_ASK_NOTE = 你的选择会被记住；删除应用后会再次询问。
+MIC_ALLOW = 允许
+MIC_DENY = 拒绝
 
 # firmware update
 SET_UPDATE = 固件更新

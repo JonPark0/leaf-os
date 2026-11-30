@@ -146,6 +146,10 @@ USE_LED = ステータスLED
 USE_BUZZER = ブザー
 USE_IMU = モーションセンサー
 USE_MIC = マイク
+MIC_ASK = このアプリがマイクの使用を求めています。
+MIC_ASK_NOTE = 回答は記憶されます。アプリを削除すると再び確認します。
+MIC_ALLOW = 許可
+MIC_DENY = 拒否
 
 # firmware update
 SET_UPDATE = ファームウェア更新

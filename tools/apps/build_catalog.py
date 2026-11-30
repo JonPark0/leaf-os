@@ -25,6 +25,7 @@ MAX_APP_BYTES = 1024 * 1024
 MAX_INDEX_BYTES = 64 * 1024
 # Device parts an app may list in `uses` (appstore::knownUse).
 KNOWN_USES = {"led", "buzzer", "imu", "mic"}
+MAX_NAME_CHARS = 24
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 VERSION_RE = re.compile(r"^(\d{1,5})\.(\d{1,5})\.(\d{1,5})$")
@@ -98,6 +99,10 @@ def build_entry(app_dir, errors):
     for key in ("name", "summary"):
         if not m.get(key):
             err(f"missing {key}")
+    # Names show on a tile and on the microphone prompt; keep them short.
+    for key in ("name", "name_en"):
+        if len(m.get(key, "")) > MAX_NAME_CHARS:
+            err(f"{key} is over {MAX_NAME_CHARS} characters")
     net = [h.strip().lower() for h in m.get("net", "").split(",") if h.strip()]
     for h in net:
         if not valid_host(h):
