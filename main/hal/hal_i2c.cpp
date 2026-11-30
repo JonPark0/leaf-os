@@ -1,5 +1,7 @@
 #include "hal_i2c.h"
 
+#include <cstring>
+
 #include <driver/i2c_master.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
@@ -110,6 +112,22 @@ esp_err_t readRegN(uint8_t dev_addr, uint8_t reg, uint8_t* out, size_t len, uint
         return ESP_ERR_INVALID_STATE;
     }
     return i2c_master_transmit_receive(dev, &reg, 1, out, len, kXferTimeoutMs);
+}
+
+esp_err_t writeRegN(uint8_t dev_addr, uint8_t reg, const uint8_t* data, size_t len,
+                    uint32_t freq_hz)
+{
+    constexpr size_t kMax = 128;   // stays on the stack; larger writes go in pieces
+    if (len == 0 || len > kMax) return ESP_ERR_INVALID_SIZE;
+    Guard g;
+    auto dev = device(dev_addr, freq_hz);
+    if (dev == nullptr) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    uint8_t buf[kMax + 1];
+    buf[0] = reg;
+    std::memcpy(buf + 1, data, len);
+    return i2c_master_transmit(dev, buf, len + 1, kXferTimeoutMs);
 }
 
 esp_err_t writeReg8(uint8_t dev_addr, uint8_t reg, uint8_t val, uint32_t freq_hz)

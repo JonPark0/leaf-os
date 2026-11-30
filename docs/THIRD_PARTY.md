@@ -14,6 +14,7 @@ canonical attribution list referenced by the on-device **설정 → 정보** pag
 | ESP32-S3 ROM `miniz` (`tinfl_*`) | on-chip | zlib/MIT (Rich Geldreich) | DEFLATE for EPUB ZIPs; no source vendored |
 | Lua | 5.4.8 | MIT | `components/lua/` (core only — io/os/package/debug not built); runs SD apps, see `docs/APP_KIT.md` |
 | cJSON | as bundled with ESP-IDF | MIT | `json.decode` for SD apps |
+| BMI270 configuration file | Bosch Sensortec BMI270 Sensor API v2.113.0 | BSD-3-Clause | the IMU's 8 KB program, `main/hal/bmi270_config.h` (licence text at its top) |
 
 The SSD1677 waveform sequencing in `components/ssd1677_otp` is derived from
 M5Stack's `M5PaperMono-OTP-Demo` (MIT).

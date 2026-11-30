@@ -34,6 +34,9 @@ esp_err_t init();
 esp_err_t readReg8(uint8_t dev_addr, uint8_t reg, uint8_t* out, uint32_t freq_hz = 100000);
 esp_err_t readRegN(uint8_t dev_addr, uint8_t reg, uint8_t* out, size_t len, uint32_t freq_hz = 100000);
 esp_err_t writeReg8(uint8_t dev_addr, uint8_t reg, uint8_t val, uint32_t freq_hz = 100000);
+// Burst write of `len` bytes (at most 128) starting at `reg`.
+esp_err_t writeRegN(uint8_t dev_addr, uint8_t reg, const uint8_t* data, size_t len,
+                    uint32_t freq_hz = 100000);
 
 // Read-modify-write: `*reg = (*reg & ~clear_mask) | set_mask`.
 esp_err_t rmw8(uint8_t dev_addr, uint8_t reg, uint8_t clear_mask, uint8_t set_mask,

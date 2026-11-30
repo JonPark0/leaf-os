@@ -142,8 +142,8 @@ set(LINK_FLAGS
     -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=33554432 -sSTACK_SIZE=1048576
     -sFORCE_FILESYSTEM=1 -lidbfs.js
-    "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_leaf_touch','_leaf_key','_leaf_storage_changed','_leaf_card_set']"
-    "-sEXPORTED_RUNTIME_METHODS=['FS','IDBFS','HEAPU8','ccall']"
+    "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_leaf_touch','_leaf_key','_leaf_storage_changed','_leaf_card_set','_leaf_imu_set']"
+    "-sEXPORTED_RUNTIME_METHODS=['FS','IDBFS','HEAPU8','HEAP16','ccall']"
     "--embed-file=${MAIN}/assets@/assets"
     "--preload-file=${SD}@/sd-seed")
 target_link_options(leaf_os PRIVATE ${LINK_FLAGS})
