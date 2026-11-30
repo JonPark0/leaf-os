@@ -63,8 +63,8 @@ See `docs/design/ota-update.md`.
 The firmware's own sources also build for the browser: everything except
 `main/hal/` and the panel driver, which `web/` replaces. Try it at
 https://jonpark0.github.io/leaf-os/emulator/ (rebuilt from `main`). Tap the
-screen; the buttons on the right are the A/B keys. Books added with "책 넣기"
-and settings are kept in the browser.
+screen; `A` and `B` beside it are the side keys. Books added with `Add Books`
+(or dropped on the page) and the firmware's settings are kept in the browser.
 
 ```bash
 emcmake cmake -S web -B build/web

@@ -1,93 +1,187 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="LEAF OS 펌웨어를 브라우저에서 실행합니다. The LEAF OS firmware, running in your browser.">
-<title>LEAF OS 에뮬레이터</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='22' height='28' rx='4' fill='%232a2926'/%3E%3Crect x='8' y='5' width='16' height='20' fill='%23efede6'/%3E%3Cpath d='M11 21c0-6 4-10 10-11-1 6-4 10-10 11zm0 0 6-6' fill='none' stroke='%232a2926' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="description" content="The LEAF OS firmware, running in your browser.">
+<title>LEAF OS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='3' width='18' height='26' fill='%23fff' stroke='%23141414' stroke-width='2'/%3E%3Cpath d='M11 9h10M11 13h10M11 17h6' stroke='%23141414' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/exo2.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="leaf.js" defer></script>
 </head>
-<body>
-<div class="app" id="app">
-  <main class="stage" id="stage">
-    <div class="device" id="device">
-      <div class="glow" aria-hidden="true"></div>
-      <div class="screen" id="screen">
-        <canvas id="panel" width="480" height="800" role="img" aria-label="LEAF OS 화면" data-i18n-aria="screen"></canvas>
-        <div class="light" aria-hidden="true"></div>
-        <div class="flash" aria-hidden="true"><i class="flash-inv"></i><i class="flash-blk"></i></div>
-        <div class="screen-msg" id="msg">
-          <p class="msg-title" id="msg-title" role="status">불러오는 중…</p>
-          <div class="progress indeterminate" id="progress"><span></span></div>
-          <p class="msg-detail" id="msg-detail" hidden></p>
-          <button class="msg-btn" id="msg-btn" type="button" data-i18n="restart" hidden>다시 시작</button>
+<body class="pt-page lo">
+
+<header class="pt-toolbar lo-toolbar" id="toolbar">
+  <span class="pt-toolbar__name">LEAF OS</span>
+  <nav class="pt-toolbar__group" id="group-books" aria-label="Books and screen">
+    <button type="button" class="pt-link" id="add-books" data-label="Add Books" disabled>Add Books</button>
+    <button type="button" class="pt-link" id="save-png" data-label="Save PNG" disabled>Save PNG</button>
+  </nav>
+  <nav class="pt-toolbar__group" id="group-app" aria-label="Page">
+    <button type="button" class="pt-link" id="open-settings" data-label="Settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
+    <button type="button" class="pt-link" id="open-about" data-label="About" aria-haspopup="dialog" aria-controls="about">About</button>
+  </nav>
+  <div class="pt-toolbar__end" id="toolbar-end">
+    <span class="pt-quiet pt-tnum" id="storage-status" role="status"></span>
+    <span class="pt-sep" id="toolbar-sep" aria-hidden="true">|</span>
+    <a class="pt-link" id="github" data-label="GitHub" href="https://github.com/JonPark0/leaf-os" rel="noopener">
+      <span class="pt-link__row"><svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5h6v6M19.5 4.5 11 13M17 13.5v6H4.5V7h6"/></svg><span>GitHub</span></span>
+    </a>
+    <button type="button" class="pt-link" id="more" data-label="More" aria-haspopup="dialog" aria-controls="more-sheet" hidden>More</button>
+  </div>
+  <input class="lo-visually-hidden" id="books-input" type="file" accept=".txt,.epub,text/plain,application/epub+zip" multiple tabindex="-1" aria-hidden="true">
+</header>
+
+<nav class="lo-tabbar" id="tabbar" role="tablist" aria-label="Panes">
+  <button type="button" class="pt-link" role="tab" id="tab-device" data-pane="device" data-label="Device" aria-controls="pane-device" aria-selected="true">Device</button>
+  <button type="button" class="pt-link" role="tab" id="tab-console" data-pane="console" data-label="Console" aria-controls="pane-console" aria-selected="false" tabindex="-1">Console</button>
+</nav>
+
+<main class="pt-panes lo-panes" id="panes">
+  <section class="pt-pane lo-device" id="pane-device" aria-labelledby="device-title">
+    <div class="pt-pane__head" id="device-head">
+      <h2 class="pt-pane__title" id="device-title">Device</h2>
+      <code class="pt-mono pt-quiet pt-tnum lo-version" id="version" title="Firmware version">…</code>
+      <button type="button" class="pt-link pt-link--quiet" id="keys-word" data-label="Keys" aria-expanded="false" aria-controls="keys" aria-describedby="keys">Keys</button>
+    </div>
+    <div class="pt-pane__body lo-device-body" id="device-body">
+      <div class="lo-stage" id="stage" hidden>
+        <div class="lo-unit" id="unit">
+          <div class="lo-screen" id="screen">
+            <canvas id="panel" width="480" height="800" role="img" aria-label="LEAF OS screen" aria-describedby="keys"></canvas>
+            <div class="lo-light" aria-hidden="true"></div>
+            <div class="lo-flash" aria-hidden="true"><i class="lo-flash-inv"></i><i class="lo-flash-blk"></i></div>
+          </div>
+          <div class="lo-keys">
+            <button type="button" class="pt-link lo-key lo-key-a" id="key-a" data-label="A" aria-label="Side key A">A</button>
+            <button type="button" class="pt-link lo-key lo-key-b" id="key-b" data-label="B" aria-label="Side key B">B</button>
+          </div>
         </div>
-        <button class="power-btn" id="power-btn" type="button" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7.1 6.3a7.5 7.5 0 1 0 9.8 0"/></svg>
-          <span data-i18n="powerOff">전원 꺼짐 · 다시 켜기</span>
-        </button>
+        <div class="lo-under" id="under">
+          <p class="pt-caption pt-quiet lo-hint" id="hint">Tap the screen. Pull down from the top for quick settings; swipe up from the bottom to go home.</p>
+          <p class="pt-caption lo-note" id="note" role="status" hidden></p>
+          <p class="pt-error pt-caption" id="book-error" role="alert" hidden><span><span class="pt-error__lead">Error — </span><span id="book-error-text"></span></span> <button type="button" class="pt-link pt-link--quiet" id="book-error-dismiss" data-label="Dismiss">Dismiss</button></p>
+          <p class="pt-caption lo-off" id="off" hidden><span class="pt-quiet">Powered off</span> <button type="button" class="pt-link" id="power-on" data-label="Power On">Power On</button></p>
+        </div>
       </div>
-      <button class="key key-a" id="key-a" type="button" aria-label="A 키 (위)" data-i18n-aria="keyA">
-        <span class="key-label" aria-hidden="true">A</span><span class="key-cap"></span>
-      </button>
-      <button class="key key-b" id="key-b" type="button" aria-label="B 키 (아래)" data-i18n-aria="keyB">
-        <span class="key-label" aria-hidden="true">B</span><span class="key-cap"></span>
-      </button>
-      <span class="wordmark" aria-hidden="true">LEAF</span>
-    </div>
-  </main>
-
-  <aside class="side" id="side">
-    <header class="head">
-      <h1>LEAF OS <span class="sub" data-i18n="sub">에뮬레이터</span></h1>
-      <button class="lang" id="lang" type="button" lang="en" aria-label="Switch to English">English</button>
-    </header>
-
-    <p class="about" data-i18n="about">LEAF OS 펌웨어를 브라우저에서 실행합니다. 하드웨어 대신 화면·터치·SD 카드를 흉내 냅니다.</p>
-    <p class="notice" id="notice" hidden></p>
-
-    <div class="toolbar" role="toolbar" aria-label="도구" data-i18n-aria="toolbar">
-      <button class="btn" id="add-books" type="button" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v14H6.5A2.5 2.5 0 0 0 4 19.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H19v-5M11.5 7v6M8.5 10h6"/></svg>
-        <span data-i18n="addBooks">책 넣기</span>
-      </button>
-      <input class="visually-hidden" id="books-input" type="file" accept=".txt,.epub,text/plain,application/epub+zip" multiple tabindex="-1" aria-hidden="true">
-      <button class="btn" id="log-toggle" type="button" aria-expanded="false" aria-controls="log">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3M12.5 15H17"/></svg>
-        <span data-i18n="log">로그</span>
-      </button>
-      <button class="btn btn-quiet" id="reset" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4v4.5H8"/></svg>
-        <span data-i18n="reset">초기화</span>
-      </button>
-    </div>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
-
-    <p class="hint" data-i18n="hint">화면을 눌러 조작하고, 오른쪽 버튼은 기기의 A/B 키입니다. 위에서 아래로 끌면 빠른 설정, 아래에서 위로 밀면 홈.</p>
-    <p class="keys-hint"><span data-i18n="keyboard">키보드</span>
-      <kbd>↑</kbd> <kbd>PgUp</kbd> A · <kbd>↓</kbd> <kbd>PgDn</kbd> B</p>
-
-    <section class="log" id="log" hidden>
-      <div class="log-head">
-        <h2 data-i18n="log">로그</h2>
-        <span class="log-count" id="log-count"></span>
-        <button class="btn btn-small" id="log-copy" type="button" data-i18n="copy">복사</button>
+      <div class="lo-state" id="state">
+        <div class="pt-status" id="state-status">
+          <span class="pt-tnum" id="state-words">Loading</span>
+          <div class="pt-progress pt-progress--indeterminate" id="state-progress" role="progressbar" aria-labelledby="state-words"><div class="pt-progress__fill"></div></div>
+        </div>
+        <p class="pt-error" id="state-error" role="alert" hidden><span><span class="pt-error__lead">Error — </span><span id="state-error-text"></span></span> <button type="button" class="pt-link" id="reload" data-label="Reload">Reload</button></p>
+        <p class="pt-caption pt-quiet pt-mono lo-detail" id="state-detail" hidden></p>
       </div>
-      <div class="log-body" id="log-body" tabindex="0"></div>
-    </section>
+      <div class="pt-drop lo-drop" id="drop" hidden>Drop .txt or .epub files to add them to /sd/Books</div>
+    </div>
+  </section>
 
-    <footer class="foot">
-      <span><span data-i18n="firmware">펌웨어</span> <code id="version">…</code></span>
-      <a href="https://github.com/JonPark0/leaf-os" rel="noopener">github.com/JonPark0/leaf-os</a>
-    </footer>
-  </aside>
+  <div class="pt-split lo-split" id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize Device and Console" aria-controls="pane-device pane-console" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64"></div>
+
+  <section class="pt-pane lo-console-pane" id="pane-console" aria-labelledby="console-title">
+    <div class="pt-pane__head" id="console-head">
+      <h2 class="pt-pane__title" id="console-title">Console</h2>
+      <span class="pt-quiet pt-tnum lo-count" id="log-count">0 lines</span>
+      <button type="button" class="pt-link" id="log-copy" data-label="Copy">Copy</button>
+      <button type="button" class="pt-link" id="log-clear" data-label="Clear">Clear</button>
+      <button type="button" class="pt-link pt-link--quiet pt-pane__toggle" id="console-hide" data-label="Hide" aria-label="Hide Console">Hide</button>
+    </div>
+    <p class="pt-caption pt-quiet lo-empty" id="console-empty">No output yet.</p>
+    <pre class="pt-console lo-console" id="console" tabindex="0" aria-label="Console output"></pre>
+  </section>
+
+  <div class="pt-strip lo-strip" id="strip" role="group" aria-label="Hidden: Console" hidden>
+    <button type="button" class="pt-strip__name" id="console-show" data-label="Console" title="Show Console"><span>Console</span></button>
+    <span class="pt-pane__note lo-strip-note" id="console-note" hidden>New output</span>
+  </div>
+</main>
+
+<div class="pt-keytip lo-keytip" id="keys" role="tooltip" hidden>
+  <p class="pt-keytip__title">Keys and gestures</p>
+  <dl>
+    <div><dt><kbd>↑</kbd> · <kbd>PgUp</kbd></dt><dd>side key A</dd></div>
+    <div><dt><kbd>↓</kbd> · <kbd>PgDn</kbd></dt><dd>side key B</dd></div>
+    <div><dt>Tap</dt><dd>press what is under the finger</dd></div>
+    <div><dt>Pull down</dt><dd>from the top edge: quick settings</dd></div>
+    <div><dt>Swipe up</dt><dd>from the bottom edge: home</dd></div>
+  </dl>
 </div>
 
-<div class="drop" id="drop" aria-hidden="true"><p data-i18n="drop">.txt, .epub 파일을 놓으면 책으로 넣습니다</p></div>
-<div class="vh-probe" id="vh-probe" aria-hidden="true"></div>
-<noscript><p class="noscript">JavaScript가 필요합니다. / JavaScript is required.</p></noscript>
+<div class="pt-veil lo-veil" id="veil" hidden></div>
+
+<section class="pt-sheet lo-sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+  <div class="pt-sheet__head">
+    <h2 class="pt-sheet__title" id="settings-title">Settings</h2>
+    <button type="button" class="pt-link pt-link--quiet" data-close data-label="Close">Close</button>
+  </div>
+  <div class="pt-sheet__body">
+    <fieldset class="pt-words" id="theme">
+      <legend>Theme</legend>
+      <label><input type="radio" name="theme" value="system" checked><span class="pt-link" data-label="System">System</span></label>
+      <label><input type="radio" name="theme" value="light"><span class="pt-link" data-label="Light">Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span class="pt-link" data-label="Dark">Dark</span></label>
+    </fieldset>
+    <div class="lo-group">
+      <fieldset class="pt-words" id="flash-pref">
+        <legend>Refresh Flash</legend>
+        <label><input type="radio" name="flash" value="on" checked><span class="pt-link" data-label="On">On</span></label>
+        <label><input type="radio" name="flash" value="off"><span class="pt-link" data-label="Off">Off</span></label>
+      </fieldset>
+      <p class="pt-hint" id="flash-hint">The screen flashes on a full refresh, as the panel does.</p>
+    </div>
+    <div class="lo-group">
+      <div><button type="button" class="pt-link" id="reset-layout" data-label="Reset Layout">Reset Layout</button></div>
+    </div>
+    <section class="lo-group" aria-labelledby="storage-title">
+      <h3 class="lo-h3" id="storage-title">Storage</h3>
+      <p class="pt-quiet lo-p" id="storage-what">This browser keeps the SD card (your books, apps and reading positions) and the firmware's settings.</p>
+      <div><button type="button" class="pt-link" id="erase" data-label="Erase Card and Settings">Erase Card and Settings</button></div>
+      <div class="lo-confirm" id="erase-confirm" hidden>
+        <p class="lo-p" id="erase-question">Erase the SD card and settings saved in this browser?</p>
+        <div class="pt-row">
+          <button type="button" class="pt-link" id="erase-yes" data-label="Erase" aria-describedby="erase-question">Erase</button>
+          <button type="button" class="pt-link pt-link--quiet" id="erase-no" data-label="Cancel">Cancel</button>
+        </div>
+      </div>
+      <p class="pt-quiet lo-p" id="erase-status" role="status" hidden></p>
+    </section>
+  </div>
+</section>
+
+<section class="pt-sheet lo-sheet" id="about" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
+  <div class="pt-sheet__head">
+    <h2 class="pt-sheet__title" id="about-title">About</h2>
+    <button type="button" class="pt-link pt-link--quiet" data-close data-label="Close">Close</button>
+  </div>
+  <div class="pt-sheet__body lo-prose">
+    <p class="lo-p">LEAF OS is an e-reader OS for the M5Stack PaperMono-Lite. This page runs the firmware's own source code, built for the browser; the screen, touch, keys and SD card are simulated.</p>
+    <section aria-labelledby="about-diff">
+      <h3 class="lo-h3" id="about-diff">Unlike the device</h3>
+      <ul class="lo-list">
+        <li>Refreshes are instant; the flash only shows which ones are full refreshes.</li>
+        <li>There are no fonts on the SD card, so Japanese and Chinese text is blank, as on a device without them.</li>
+        <li>Wi-Fi is simulated, and fetches go through the browser, so they follow its CORS rules.</li>
+        <li>Firmware updates cannot be installed.</li>
+      </ul>
+    </section>
+    <p class="pt-caption pt-quiet">Firmware <code class="pt-mono pt-tnum lo-ink" id="about-version">…</code></p>
+    <div class="pt-row pt-row--wide">
+      <a class="pt-link" href="https://github.com/JonPark0/leaf-os" rel="noopener" data-label="Source on GitHub">Source on GitHub</a>
+      <a class="pt-link" href="https://github.com/JonPark0/leaf-os/blob/main/docs/design/web-emulator.md" rel="noopener" data-label="Design notes">Design notes</a>
+    </div>
+  </div>
+</section>
+
+<section class="pt-sheet lo-sheet" id="more-sheet" role="dialog" aria-modal="true" aria-labelledby="more-title" hidden>
+  <div class="pt-sheet__head">
+    <h2 class="pt-sheet__title" id="more-title">More</h2>
+    <button type="button" class="pt-link pt-link--quiet" data-close data-label="Close">Close</button>
+  </div>
+  <div class="pt-sheet__body lo-more" id="more-body"></div>
+</section>
+
+<noscript><p class="lo-noscript">LEAF OS needs JavaScript to run.</p></noscript>
 </body>
 </html>

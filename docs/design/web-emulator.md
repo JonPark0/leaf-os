@@ -51,10 +51,25 @@ The firmware side needed one refactor: the boot sequence moved out of
 
 ## 3. The page (`web/shell`)
 
-The 480 x 800 screen in a device frame with the side keys, a log panel showing
-the firmware's log lines (the serial output), "책 넣기" to copy `.txt` / `.epub`
-files onto the card, and "초기화" to clear what the page stored. Korean or
-English from the browser's language.
+A working screen in the Palnarium Tools style (the maintainer's design
+system for tools: paper and ink, words for controls, hairlines instead of
+boxes, Exo 2 / Pretendard at 300, JetBrains Mono for code, square corners, a
+Dark theme). English, as Palnarium tools are; the firmware on the screen keeps
+its own language.
+
+- Toolbar: `Add Books`, `Save PNG`, `Settings`, `About`, the storage status
+  words and `GitHub`; words that do not fit move into `More`.
+- Device pane: the 480 x 800 screen with the side keys as the words `A` and
+  `B` where the real keys sit, `Keys` for the keyboard and gesture hints, and
+  loading, errors and power-off in place of the screen.
+- Console pane: the firmware's log lines (its serial output), `Copy`,
+  `Clear`, `Hide`; a splitter between the panes. At 768 px and below the two
+  panes sit behind a `Device · Console` word tab bar.
+- Settings: theme, the full-refresh flash, `Reset Layout`, and `Erase Card
+  and Settings`. About: what this is and how it differs from the device.
+- Files dropped anywhere on the page go to `/sd/Books`. The SD card is kept
+  in IndexedDB and saved by one tab at a time; erasing in one tab tells the
+  others.
 
 ## 4. Build and publishing
 
