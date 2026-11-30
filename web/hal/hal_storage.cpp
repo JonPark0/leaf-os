@@ -1,8 +1,9 @@
 // Browser: the SD card is /sd in the page's file system. web/shell/leaf.js
 // mounts it (IndexedDB-backed where the browser allows) and fills it from the
-// build's seed before the firmware starts, so the card is always "inserted".
-// The page calls leaf_storage_changed() after it adds files (book upload), and
-// poll() reports that once, as a card change would.
+// build's seed before the firmware starts. The page's Eject Card / Insert Card
+// unmounts and remounts it and calls leaf_card_set(); after it adds files
+// (Add Books, the Files pane) it calls leaf_storage_changed(). poll() reports
+// either once, as the device's card-detect line does.
 #include "hal_storage.h"
 
 #include <cstring>
@@ -17,6 +18,7 @@ namespace {
 constexpr char kMount[] = "/sd";
 constexpr uint64_t kCardBytes = 8ull << 30;   // an 8 GB card
 bool s_changed = false;
+bool s_present = true;   // the page boots with the card in
 
 uint64_t usedBytes(const std::string& dir, int depth = 0)
 {
@@ -38,19 +40,31 @@ uint64_t usedBytes(const std::string& dir, int depth = 0)
 
 extern "C" EMSCRIPTEN_KEEPALIVE void leaf_storage_changed() { s_changed = true; }
 
+extern "C" EMSCRIPTEN_KEEPALIVE void leaf_card_set(int inserted)
+{
+    if (s_present == (inserted != 0)) return;
+    s_present = inserted != 0;
+    s_changed = true;
+}
+
 namespace hal::storage {
 
 esp_err_t init() { return ESP_OK; }
 
 esp_err_t mount()
 {
+    if (!s_present) return ESP_FAIL;
     struct stat st{};
     return stat(kMount, &st) == 0 && S_ISDIR(st.st_mode) ? ESP_OK : ESP_FAIL;
 }
 
-bool cardDetected() { return true; }
+bool cardDetected() { return s_present; }
 
-State state() { return mount() == ESP_OK ? State::Mounted : State::MountFailed; }
+State state()
+{
+    if (!s_present) return State::NoCard;
+    return mount() == ESP_OK ? State::Mounted : State::MountFailed;
+}
 
 const char* mountPoint() { return kMount; }
 
@@ -63,6 +77,7 @@ bool poll()
 
 bool usage(uint64_t* total_bytes, uint64_t* free_bytes)
 {
+    if (!s_present) return false;
     const uint64_t used = usedBytes(kMount);
     if (total_bytes) *total_bytes = kCardBytes;
     if (free_bytes) *free_bytes = used < kCardBytes ? kCardBytes - used : 0;
