@@ -37,28 +37,47 @@ order      = 20
 
 | key | default | meaning |
 |---|---|---|
-| `name` | the id | label on the tile (endonym) |
+| `name` | the id | label on the tile (endonym); the catalog takes at most 24 characters |
 | `name_en` | | label when the UI language is English |
 | `summary`, `summary_en` | | one line for the catalog |
 | `author` | | shown in the catalog |
 | `version` | | `MAJOR.MINOR.PATCH`; raise it whenever a file changes |
 | `api` | 1 | lowest Lua API level the app needs (see below) |
 | `net` | none | hosts `http.get` may reach, comma separated |
+| `uses` | none | device parts the app may use: `led`, `buzzer`, `imu`, `mic` (API level 2) |
 | `icon` | `note` | a name in `icon.m5i`, or a built-in UI icon name |
 | `entry` | `main.lua` | the script to run |
 | `order` | 100 | home-grid sort, ascending |
 
 Lines starting with `#` are comments. A value runs to the end of the line.
 
-**API level.** This firmware runs Lua API level **1**: the bindings below. The
+**API level.** This firmware runs Lua API level **2**: the bindings below.
+Level 2 added `led`, `buzzer`, `imu`, `mic`, `sys.ms()` and the `uses` key. The
 level goes up when a binding is added, and existing bindings keep their
 behaviour within a level. An app whose `api` is higher opens to a "needs a
-firmware update" message instead of running. 설정 → 정보 shows the level.
+firmware update" message instead of running. 설정 → 정보 shows the level. An app
+with `uses` needs `api = 2`: older firmware would run it without the bindings.
 
 **Network permission.** `http.get` only reaches hosts listed in `net` (exact
 match, no wildcards); any other URL returns `nil, "permission"`. Without `net`
 the app has no network access. The catalog shows these hosts before install,
 and marks hosts an update adds.
+
+**Device permission.** `led`, `buzzer`, `imu` and `mic` work only for the parts
+listed in `uses`; the others return `nil, "permission"`. The catalog lists them
+under 기기 사용 before install, marking any an update adds. The microphone also
+asks the user, once per app: the first `mic.level()` opens a page with the
+app's name, "이 앱이 마이크를 사용하려고 합니다" and 거부 / 허용 (its buttons take
+a tap only once the page is on the panel). The answer is kept for the app id,
+the folder name; deleting the app in 앱 forgets it (a folder removed another
+way keeps it). Closing the page with Back is a no until the app is opened
+again.
+
+The parts answer only while the app is on screen, from `on_show` to
+`on_hide`: at the top level of the script, in `on_hide`, or from a finalizer
+they return `nil, "unavailable"`. Whatever an app turned on, the host turns
+off when it leaves the screen (Back, swipe up, a page over it, the card
+going).
 
 ## Lifecycle — optional globals the host calls
 
@@ -94,6 +113,8 @@ in order. A swipe of 60 px up from that band closes the app instead. With
 
 ### sys
 - `sys.now() -> unix`, `sys.clock() -> {y, mo, d, h, mi}` (local time)
+- `sys.ms() -> milliseconds since boot` (level 2): pace readings and repaints
+  with it; a tick is about 16 ms but not a fixed time
 - `sys.battery() -> 0..100`, `sys.wifi() -> bool`
 - `sys.lang() -> "ko" | "en"`, `sys.log(...)`  (also `print`)
 
@@ -116,6 +137,35 @@ in order. A swipe of 60 px up from that band closes the app instead. With
 ### json
 - `json.decode(str) -> value`  (objects → tables, arrays → 1-based tables,
   `null` → absent). `nil, "parse error"` on bad input.
+
+### led, buzzer, imu, mic (level 2, each needs its part in `uses`)
+A refusal is `nil` and a reason: `"permission"` (not in `uses`), `"denied"`
+(the user said no to the microphone, or closed the prompt without answering,
+until the app is opened again), `"asking"` (the prompt is opening),
+`"unavailable"` (the part did not start, or the app is not on screen).
+
+- `led.set(r, g, b) -> true`  the status LED; each channel 0..255, on at 128
+  and up (eight colours). `led.off()`. Red is the power chip's own light
+  otherwise; it goes back to it on `off()` and when the app leaves.
+- `buzzer.tone(hz [, ms = 200]) -> true`  a square wave, returns at once and
+  stops by itself; a new tone replaces the last. 100 Hz to 20 kHz (lower is
+  raised to 100), 0 Hz is silence; 1 to 5000 ms. `buzzer.stop()`.
+- `imu.read() -> ax, ay, az, gx, gy, gz`  in the screen's axes: x right, y
+  down, z out of the screen. Acceleration in m/s² is the reaction to gravity:
+  flat and face up is `z = 9.81`, upright in portrait `y = -9.81`. Turn rates
+  in deg/s by the right-hand rule: `gx > 0` while the top edge comes towards
+  you, `gy > 0` the right edge, `gz > 0` counter-clockwise as you look at it.
+  The first read wakes the sensor (about 50 ms; the very first after boot
+  also loads its program, about 0.3 s).
+- `mic.level() -> 0..1000`  the last 50 ms on a dB scale: 0 at -70 dBFS (a
+  quiet room), 1000 at -10 dBFS. The first call asks the user (the first
+  time), then starts the microphone and waits about 60 ms so the reading is
+  real. It stops a second after the last call: read it at least once a
+  second to keep it running; a slower reader pays that start (about 0.1 s)
+  each time.
+
+Read sensors from `on_tick` at a few hertz and return `true` only when what
+you show changed: each repaint is a panel refresh (about 0.7 s).
 
 ## Limits
 
@@ -140,6 +190,19 @@ row to cycle preset cities, "새로고침" to refetch; for any other city edit
 
 If flash ever gets tight, an app can skip HTTPS/JSON and hit
 `http://wttr.in/<city>?format=j1` over plain HTTP instead.
+
+## Samples: level and sound meter (API level 2)
+
+`apps/level/` (수평계; `uses = imu, led, buzzer`): flat, a bubble in a ring
+and the tilt along each edge; upright, how far the screen is turned from
+straight. Within 1 degree the LED turns green and the buzzer beeps once.
+
+`apps/sound/` (소음계; `uses = mic`): the microphone level as a bar with a 3 s
+peak mark and the loudest since opening, in dBFS. It shows what to do when
+the microphone is waiting for the user or was denied.
+
+Both pace their readings with `sys.ms()` and repaint only on a change. Their
+icon sheets come from `tools/icongen/sample_app_icons.sh`.
 
 ## Publishing to the catalog
 
@@ -169,7 +232,8 @@ url = http://<PC address>:8000/
 
 ## Not yet
 
-A permission settings page; an on-screen keyboard binding for text entry;
+A permission settings page (to change a microphone answer without deleting
+the app); recording audio (`mic.read`); an on-screen keyboard binding for text entry;
 `http.get` on a worker task instead of blocking; clock / draw / memo
 reimplemented as bundled Lua apps; signed catalogs for apps from other
 authors.
