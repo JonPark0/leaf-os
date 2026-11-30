@@ -86,6 +86,11 @@ its own language.
   `main` do.
 - cJSON and miniz's tinfl are downloaded at pinned versions, checked by
   SHA-256, with three attempts.
+- GitHub Pages lets a browser keep any file for 10 minutes and sends no
+  other cache headers. So that a visit just after a deploy never pairs files
+  from two builds, `index.html` is written with the version in its asset URLs
+  (`style.css?v=…`, `leaf.js?v=…`), and `leaf.js` asks for `leaf-os.js`, `.wasm`
+  and `.data` with the same query.
 
 ## 5. Fidelity
 

@@ -10,6 +10,17 @@
 (() => {
   'use strict';
 
+  // The build this page belongs to: index.html loads this file as
+  // leaf.js?v=<version>, and the module's files are asked for with the same
+  // query. GitHub Pages lets a browser keep any file for 10 minutes, so
+  // without it a visit just after a deploy could pair a cached leaf-os.js
+  // with the new .wasm (or this file with the old ones) and fail to start.
+  const BUILD_QUERY = (() => {
+    const src = document.currentScript && document.currentScript.src;
+    const v = src ? new URL(src).searchParams.get('v') : null;
+    return v && v !== '@LEAF_VERSION@' ? '?v=' + encodeURIComponent(v) : '';
+  })();
+
   // ---- constants ------------------------------------------------------------
 
   const PANEL_W = 480;
@@ -1589,7 +1600,7 @@
       return;
     }
     try {
-      await loadScript('leaf-os.js');
+      await loadScript('leaf-os.js' + BUILD_QUERY);
     } catch (e) {
       failLoad(e);
       return;
@@ -1599,6 +1610,7 @@
       return;
     }
     overrides = {
+      locateFile: (path, prefix) => prefix + path + BUILD_QUERY,   // .wasm, .data
       print: text => log(text, 'out'),
       printErr: text => log(text, 'err'),
       setStatus: onStatus,

@@ -157,8 +157,13 @@ set_target_properties(leaf_os PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${SITE}")
 
 # The page itself, copied on every build so an edit to web/shell/ shows up.
+# index.html gets the version in its asset URLs (style.css?v=..., leaf.js?v=...,
+# which passes it on to the module's files), so a browser never mixes files
+# from two deploys; configure_file re-runs when index.html changes.
 file(WRITE "${CMAKE_BINARY_DIR}/version.txt" "${LEAF_VERSION}\n")
+configure_file("${WEB}/shell/index.html" "${CMAKE_BINARY_DIR}/index.html" @ONLY)
 add_custom_target(site_page ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${WEB}/shell" "${SITE}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_BINARY_DIR}/index.html" "${SITE}/index.html"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_BINARY_DIR}/version.txt" "${SITE}"
     VERBATIM)
