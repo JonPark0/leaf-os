@@ -177,4 +177,4 @@ HW_BLUE = 藍
 HW_LED_OFF = 關閉
 HW_BUZZER = 蜂鳴器
 HW_MIC = 麥克風
-HW_IMU = 加速度 · 陀螺儀
+HW_IMU = 加速度 m/s² · 陀螺儀 °/s

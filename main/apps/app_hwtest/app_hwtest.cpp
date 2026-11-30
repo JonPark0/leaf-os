@@ -18,6 +18,7 @@ using namespace core::i18n;
 constexpr int kMinButtonH = 52;    // a comfortable tap target at the default font
 constexpr int kButtonPad  = 20;    // button height above the font's line height
 constexpr int kTextPad    = 8;
+constexpr int kLabelPad   = 16;    // room a button keeps around its label
 constexpr int kGap        = 8;     // between buttons in a row
 constexpr int kGroupGap   = 16;    // between the four groups
 constexpr int kBarH       = 24;
@@ -85,7 +86,8 @@ void HwTestApp::onCreate(const AppContext& ctx)
     setupPage(ctx, tr(SYS_HWTEST), TitleStyle::CenteredWide);
 
     const gfx::Font* font = ctx.ui_font;
-    const int lh      = (font && font->valid()) ? font->lineHeight() : 0;
+    const bool have_font = font && font->valid();
+    const int lh      = have_font ? font->lineHeight() : 0;
     const int textH   = lh + kTextPad;
     const int buttonH = std::max(kMinButtonH, lh + kButtonPad);
     const int left    = ui::metrics::kMargin;
@@ -98,14 +100,26 @@ void HwTestApp::onCreate(const AppContext& ctx)
         l.setBounds({x, y, w, textH});
         screen_.add(&l);
     };
-    auto buttons = [&](ui::Button* b, int n) {
-        const int w = (fullW - (n - 1) * kGap) / n;
+    // A row of buttons, or two or more rows when a label would not fit: the
+    // column count halves (4 -> 2 -> 1, 3 -> 2 -> 1) until every label does.
+    auto buttons = [&](ui::Button* b, const char* const* labels, int n) {
+        auto width = [&](int cols) { return (fullW - (cols - 1) * kGap) / cols; };
+        auto fits = [&](int cols) {
+            for (int i = 0; i < n; ++i)
+                if (have_font && font->measure(labels[i]) + kLabelPad > width(cols)) return false;
+            return true;
+        };
+        int cols = n;
+        while (cols > 1 && !fits(cols)) cols = (cols + 1) / 2;
+        const int w = width(cols);
         for (int i = 0; i < n; ++i) {
             b[i].setFont(font);
-            b[i].setBounds({left + i * (w + kGap), y, w, buttonH});
+            b[i].setLabel(labels[i]);
+            b[i].setBounds({left + (i % cols) * (w + kGap), y + (i / cols) * (buttonH + kGap), w, buttonH});
             screen_.add(&b[i]);
         }
-        y += buttonH + kGroupGap;
+        const int rows = (n + cols - 1) / cols;
+        y += rows * buttonH + (rows - 1) * kGap + kGroupGap;
     };
 
     // LED: the eight colours are combinations of these; one at a time is the
@@ -113,26 +127,26 @@ void HwTestApp::onCreate(const AppContext& ctx)
     label(led_name_, left, fullW, ui::Label::Align::Left);
     led_name_.setText(tr(HW_LED));
     y += textH;
-    const Msg led_names[4] = {HW_RED, HW_GREEN, HW_BLUE, HW_LED_OFF};
-    for (int i = 0; i < 4; ++i) led_[i].setLabel(tr(led_names[i]));
+    const char* const led_labels[4] = {tr(HW_RED), tr(HW_GREEN), tr(HW_BLUE), tr(HW_LED_OFF)};
     led_[0].onClick([] { hal::led::set(255, 0, 0); });
     led_[1].onClick([] { hal::led::set(0, 255, 0); });
     led_[2].onClick([] { hal::led::set(0, 0, 255); });
     led_[3].onClick([] { hal::led::off(); });
-    buttons(led_, 4);
+    buttons(led_, led_labels, 4);
 
     // Buzzer: three pitches, so a tone that does not change shows a timer fault.
     label(tone_name_, left, fullW, ui::Label::Align::Left);
     tone_name_.setText(tr(HW_BUZZER));
     y += textH;
+    char tone_text[3][16];
+    const char* tone_labels[3];
     for (int i = 0; i < 3; ++i) {
-        char s[16];
-        std::snprintf(s, sizeof(s), "%d kHz", kToneHz[i] / 1000);
-        tone_[i].setLabel(s);
+        std::snprintf(tone_text[i], sizeof(tone_text[i]), "%d kHz", kToneHz[i] / 1000);
+        tone_labels[i] = tone_text[i];
         const int hz = kToneHz[i];
         tone_[i].onClick([hz] { hal::buzzer::tone(hz, kToneMs); });
     }
-    buttons(tone_, 3);
+    buttons(tone_, tone_labels, 3);
 
     // Microphone: the level of the last 50 ms, as a number and a bar.
     label(mic_name_, left, fullW / 2, ui::Label::Align::Left);
@@ -143,14 +157,16 @@ void HwTestApp::onCreate(const AppContext& ctx)
     screen_.add(&mic_bar_);
     y += kBarH + kGroupGap;
 
-    // IMU: the six readings, and the ball.
+    // IMU: the six readings (units in the heading), and the ball.
     label(imu_name_, left, fullW, ui::Label::Align::Left);
     imu_name_.setText(tr(HW_IMU));
     y += textH;
-    label(acc_, left, fullW, ui::Label::Align::Center);
-    y += textH;
-    label(gyro_, left, fullW, ui::Label::Align::Center);
-    y += textH + kGap;
+    const int colW = fullW / 3;
+    for (ui::Label* row : {acc_, gyro_}) {
+        for (int i = 0; i < 3; ++i) label(row[i], left + i * colW, colW, ui::Label::Align::Left);
+        y += textH;
+    }
+    y += kGap;
 
     const int room = ui::metrics::kScreenH - ui::metrics::kMargin - y;
     const int side = std::min(kTiltMax, room);
@@ -210,18 +226,22 @@ void HwTestApp::refreshImu()
 {
     hal::imu::Sample m{};
     if (!hal::imu::read(m)) {
-        acc_.setText(tr(SYS_NONE));
-        gyro_.setText("");
+        acc_[0].setText(tr(SYS_NONE));
+        for (int i = 1; i < 3; ++i) acc_[i].setText("");
+        for (ui::Label& l : gyro_) l.setText("");
         tilt_.setTilt(0, 0);
         return;
     }
-    char s[64];
-    std::snprintf(s, sizeof(s), "x %.1f  y %.1f  z %.1f m/s²",
-                  shown(m.ax, 0.1f), shown(m.ay, 0.1f), shown(m.az, 0.1f));
-    acc_.setText(s);
-    std::snprintf(s, sizeof(s), "x %.0f  y %.0f  z %.0f °/s",
-                  shown(m.gx, 1.0f), shown(m.gy, 1.0f), shown(m.gz, 1.0f));
-    gyro_.setText(s);
+    static constexpr char kAxis[3] = {'x', 'y', 'z'};
+    const float acc[3] = {m.ax, m.ay, m.az};
+    const float gyr[3] = {m.gx, m.gy, m.gz};
+    char s[24];
+    for (int i = 0; i < 3; ++i) {
+        std::snprintf(s, sizeof(s), "%c %.1f", kAxis[i], shown(acc[i], 0.1f));
+        acc_[i].setText(s);
+        std::snprintf(s, sizeof(s), "%c %.0f", kAxis[i], shown(gyr[i], 1.0f));
+        gyro_[i].setText(s);
+    }
     // The reaction to gravity points up, so the ball goes the other way.
     tilt_.setTilt(-m.ax / 9.80665f, -m.ay / 9.80665f);
 }

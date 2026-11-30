@@ -206,7 +206,7 @@ enum Lang { Ko = 0, En = 1 };
     X(HW_LED_OFF,         "끄기",                "Off")                          \
     X(HW_BUZZER,          "부저",                "Buzzer")                       \
     X(HW_MIC,             "마이크",              "Microphone")                   \
-    X(HW_IMU,             "가속도 · 자이로",     "Accelerometer · gyro")         \
+    X(HW_IMU,             "가속도 m/s² · 자이로 °/s", "Accelerometer m/s² · gyro °/s") \
     /* language page */                                                         \
     X(LANG_TITLE,         "언어 / Language",     "Language")                     \
     X(LANG_KOREAN,        "한국어",              "한국어")                       \

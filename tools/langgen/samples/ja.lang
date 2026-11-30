@@ -177,4 +177,4 @@ HW_BLUE = 青
 HW_LED_OFF = 消灯
 HW_BUZZER = ブザー
 HW_MIC = マイク
-HW_IMU = 加速度 · ジャイロ
+HW_IMU = 加速度 m/s² · ジャイロ °/s

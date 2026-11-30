@@ -57,8 +57,8 @@ private:
     ui::Label  mic_value_;
     LevelBar   mic_bar_;
     ui::Label  imu_name_;
-    ui::Label  acc_;
-    ui::Label  gyro_;
+    ui::Label  acc_[3];    // x, y, z: a column each, so a large font cuts nothing
+    ui::Label  gyro_[3];
     TiltBox    tilt_;
 
     bool    mic_ok_ = false;
