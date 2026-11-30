@@ -1,6 +1,7 @@
 #include "hal_buzzer.h"
 
 #include <atomic>
+#include <mutex>
 
 #include <driver/ledc.h>
 #include <esp_log.h>
@@ -18,6 +19,10 @@ constexpr uint32_t       kHalf    = 1u << 9;       // 50 % of 10 bits: the loude
 bool s_ready = false;
 esp_timer_handle_t s_stop_timer = nullptr;
 std::atomic<bool> s_busy{false};
+// tone() and the stop timer's callback (esp_timer's task, maybe on the other
+// core) take turns: esp_timer_stop() does not wait for a callback already
+// running, which could otherwise silence the tone that replaced its own.
+std::mutex s_lock;
 
 void silence()
 {
@@ -27,6 +32,8 @@ void silence()
 
 void onStop(void*)
 {
+    std::lock_guard<std::mutex> g(s_lock);
+    if (esp_timer_is_active(s_stop_timer)) return;   // re-armed by a newer tone
     silence();
     s_busy.store(false);
 }
@@ -68,6 +75,7 @@ esp_err_t init()
 void tone(int hz, int ms)
 {
     if (!s_ready) return;
+    std::lock_guard<std::mutex> g(s_lock);
     esp_timer_stop(s_stop_timer);   // fails harmlessly when nothing runs
     if (hz > 0 && ledc_set_freq(kMode, kTimer, static_cast<uint32_t>(hz)) == ESP_OK) {
         ledc_set_duty(kMode, kChannel, kHalf);
@@ -82,8 +90,10 @@ void tone(int hz, int ms)
 void stop()
 {
     if (!s_ready) return;
+    std::lock_guard<std::mutex> g(s_lock);
     esp_timer_stop(s_stop_timer);
-    onStop(nullptr);
+    silence();
+    s_busy.store(false);
 }
 
 bool busy() { return s_busy.load(); }

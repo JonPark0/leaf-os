@@ -1,6 +1,7 @@
 #include "hal_imu.h"
 
 #include <esp_log.h>
+#include <esp_rom_sys.h>
 
 #include "bmi270_config.h"
 #include "hal_i2c.h"
@@ -80,10 +81,12 @@ esp_err_t init()
         ESP_LOGW(TAG, "no BMI270 (id 0x%02x)", id);
         return s_result = ESP_ERR_NOT_FOUND;
     }
+    // Busy-waits: a 1 ms tick delay can end at once, and the chip ignores
+    // writes inside these windows.
     esp_err_t e = wr(REG_CMD, CMD_SOFTRESET);
-    hal::sys::delayMs(2);
+    esp_rom_delay_us(2000);
     e |= wr(REG_PWR_CONF, 0x00);   // no power saving while the config loads
-    hal::sys::delayMs(1);
+    esp_rom_delay_us(450);
     if (e == ESP_OK) e = loadConfig();
     if (e == ESP_OK) {
         e |= wr(REG_ACC_RANGE, ACC_RANGE_8G);
@@ -107,7 +110,7 @@ bool read(Sample& out)
     if (!s_awake) {
         // Out of advanced power save first; it needs 450 us before the next write.
         wr(REG_PWR_CONF, 0x00);
-        hal::sys::delayMs(1);
+        esp_rom_delay_us(450);
         wr(REG_PWR_CTRL, PWR_CTRL_ON);
         hal::sys::delayMs(50);   // the gyroscope's start-up time (45 ms)
         s_awake = true;

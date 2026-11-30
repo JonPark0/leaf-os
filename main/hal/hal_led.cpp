@@ -23,6 +23,11 @@ constexpr uint8_t IOE_OUT_L  = 0x05, IOE_OUT_H  = 0x06;
 constexpr uint8_t IOE_DRV_L  = 0x13, IOE_DRV_H  = 0x14;   // 1 = open-drain
 constexpr uint8_t G_BIT = 1u << 7;   // PYG8 = index 7, low bank
 constexpr uint8_t B_BIT = 1u << 0;   // PYG9 = index 8, high bank
+// The PWM channels on those pins (PWM2 on PYG8, PWM1 on PYG9): bit 7 of each
+// duty's high byte enables it, and an enabled PWM overrides the pin level.
+constexpr uint8_t IOE_PWM1_DUTY_H = 0x1C;
+constexpr uint8_t IOE_PWM2_DUTY_H = 0x1E;
+constexpr uint8_t IOE_PWM_ENABLE  = 1u << 7;
 
 bool    s_owned = false;      // red taken from M5PM1
 uint8_t s_pm1_cfg = 0;        // what we found, to give back
@@ -37,7 +42,14 @@ void writeGB(bool g, bool b)
 
 esp_err_t init()
 {
+    // The M5PM1 and M5IOE1 keep their state across an ESP32 reset. A reset
+    // while a colour was set would leave red ours (push-pull, lit by boot's
+    // LED_EN); firmware built on M5Unified may leave green's PWM running.
+    // Start from what a cold boot has: red open-drain, both PWMs off.
     esp_err_t e = ESP_OK;
+    e |= hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_GPIO_DRV, 0, PM1_LED_OD, kFreq);
+    e |= hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_PWM1_DUTY_H, IOE_PWM_ENABLE, 0, kFreq);
+    e |= hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_PWM2_DUTY_H, IOE_PWM_ENABLE, 0, kFreq);
     e |= hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_DRV_L, G_BIT, 0, kFreq);     // push-pull
     e |= hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_DRV_H, B_BIT, 0, kFreq);
     e |= hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_OUT_L, G_BIT, 0, kFreq);     // off first

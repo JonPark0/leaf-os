@@ -27,10 +27,12 @@ hal::sensor::LevelWindow s_window;
 
 namespace hal::mic {
 
+esp_err_t init() { return ESP_OK; }
+
 esp_err_t start(int sample_rate)
 {
     if (s_running) return ESP_OK;
-    sample_rate = std::clamp(sample_rate, 8000, 48000);
+    sample_rate = std::clamp(sample_rate, 8000, 24000);   // as on the device
     s_window.reset(sample_rate / 20);
     js_mic_start(sample_rate);
     s_running = true;

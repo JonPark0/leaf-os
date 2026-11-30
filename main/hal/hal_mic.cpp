@@ -33,7 +33,8 @@ hal::sensor::LevelWindow s_window;   // the last ~50 ms, for level()
 void powerOn()
 {
     uint8_t cfg = 0;
-    s_boost_was_on = hal::i2c::readReg8(hal::i2c::kAddrPm1, PM1_PWR_CFG, &cfg, kFreq) == ESP_OK &&
+    // Unread counts as on: then stop() leaves the boost as it found it.
+    s_boost_was_on = hal::i2c::readReg8(hal::i2c::kAddrPm1, PM1_PWR_CFG, &cfg, kFreq) != ESP_OK ||
                      (cfg & PM1_BOOST);
     if (!s_boost_was_on)
         hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, 0, PM1_BOOST, kFreq);
@@ -58,10 +59,30 @@ void closeChannel()
 }
 }  // namespace
 
+esp_err_t init()
+{
+    // The M5PM1 and M5IOE1 keep their state across an ESP32 reset. PYG12 still
+    // driven high means a reset came while the mic was on: its boost was ours
+    // too (nothing else in LEAF turns the Grove 5 V on), so both go off.
+    uint8_t mode = 0, out = 0;
+    const bool left_on =
+        hal::i2c::readReg8(hal::i2c::kAddrIoe1, IOE_MODE_H, &mode, kFreq) == ESP_OK &&
+        hal::i2c::readReg8(hal::i2c::kAddrIoe1, IOE_OUT_H, &out, kFreq) == ESP_OK &&
+        (mode & PWR_BIT) && (out & PWR_BIT);
+    esp_err_t e = hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_OUT_H, PWR_BIT, 0, kFreq);
+    e |= hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_DRV_H, PWR_BIT, 0, kFreq);
+    e |= hal::i2c::rmw8(hal::i2c::kAddrIoe1, IOE_MODE_H, 0, PWR_BIT, kFreq);
+    if (left_on) {
+        e |= hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, PM1_BOOST, 0, kFreq);
+        ESP_LOGI(TAG, "supply was left on by a reset; off");
+    }
+    return e == ESP_OK ? ESP_OK : ESP_FAIL;
+}
+
 esp_err_t start(int sample_rate)
 {
     if (s_rx) return ESP_OK;
-    sample_rate = std::clamp(sample_rate, 8000, 48000);
+    sample_rate = std::clamp(sample_rate, 8000, 24000);
 
     s_window.reset(sample_rate / 20);
     powerOn();

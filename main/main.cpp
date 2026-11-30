@@ -27,6 +27,7 @@
 #include "hal_i2c.h"
 #include "hal_keys.h"
 #include "hal_led.h"
+#include "hal_mic.h"
 #include "hal_ota.h"
 #include "hal_power.h"
 #include "hal_rtc.h"
@@ -122,6 +123,7 @@ void leafBoot()
     hal::rtc::init();
     if (hal::led::init() != ESP_OK)    ESP_LOGW(TAG, "status LED unavailable");
     if (hal::buzzer::init() != ESP_OK) ESP_LOGW(TAG, "buzzer unavailable");
+    if (hal::mic::init() != ESP_OK)    ESP_LOGW(TAG, "microphone supply unavailable");
     // Seed the C library clock from the RTC so filesystem timestamps (e.g. the
     // reader's ".pos" sidecars, used to pin the most-recent book) are ordered
     // sensibly across reboots. The RTC holds local wall-clock; we feed it as-is

@@ -5,6 +5,9 @@
  *
  * read() and level() both take samples from the same stream: a caller uses one
  * or the other (level() alone for a meter).
+ *
+ * The sample rate is 8 to 24 kHz: the PDM clock is 128 times it, and the mic
+ * takes up to about 3 MHz. While running, start() changes nothing.
  */
 #pragma once
 
@@ -14,10 +17,11 @@
 
 namespace hal::mic {
 
+esp_err_t init();                   // at boot: the mic's supply off
 esp_err_t start(int sample_rate = 16000);
 bool running();
 int  read(int16_t* out, int max);   // samples available now; never waits
-int  level();                       // 0..1000: RMS of the last ~50 ms, x4 so speech sits mid-scale
+int  level();                       // 0..1000: the last ~50 ms, -70..-10 dBFS (sensor_math.h)
 void stop();
 
 }  // namespace hal::mic
