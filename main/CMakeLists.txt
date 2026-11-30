@@ -35,6 +35,7 @@ idf_component_register(
         "apps/app_language"
         "apps/app_power"
         "apps/app_sysinfo"
+        "apps/app_hwtest"
         "apps/lua"
         "apps/app_store"
         "apps/app_update"
