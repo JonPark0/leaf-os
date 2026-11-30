@@ -1,6 +1,7 @@
 #include "catalog.h"
 #include "check.h"
 #include "manifest.h"
+#include "permission_key.h"
 #include "url.h"
 
 using namespace appstore;
@@ -271,4 +272,19 @@ TEST(new_uses_on_update)
 
     AppManifest both = parseManifest("uses = mic, imu\n");
     EXPECT_TRUE(newUses(e, &both).empty());
+}
+
+TEST(permission_key_fits_nvs)
+{
+    const std::string a = core::permissionKey("mic", "weather");
+    EXPECT_EQ(a.size(), 11u);                       // NVS allows 15
+    EXPECT_STREQ(a.substr(0, 3), "mic");
+    EXPECT_STREQ(a, core::permissionKey("mic", "weather"));   // stable
+    EXPECT_TRUE(a != core::permissionKey("mic", "weather2"));
+    EXPECT_TRUE(a != core::permissionKey("mic", "Weather"));
+    const std::string longest = core::permissionKey("mic", std::string(32, 'z'));
+    EXPECT_TRUE(longest.size() <= 15);
+    for (char c : a.substr(3)) EXPECT_TRUE((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
+    // FNV-1a of "" is the offset basis.
+    EXPECT_STREQ(core::permissionKey("m", ""), "m811c9dc5");
 }

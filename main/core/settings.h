@@ -78,6 +78,15 @@ public:
     bool gesturesEnabled() const { return gestures_; }
     void setGesturesEnabled(bool v);
 
+    // The user's answer when an SD app asked for the microphone, by app id:
+    // kNotAsked, kDenied or kAllowed. Read from NVS on each call. The key is a
+    // hash of the id (core/permission_key.h) and the value names the id, so
+    // an id that happens to share the key reads as not asked. kNotAsked
+    // erases the answer.
+    enum Answer { kNotAsked = -1, kDenied = 0, kAllowed = 1 };
+    Answer micPermission(const std::string& app_id) const;
+    void   setMicPermission(const std::string& app_id, Answer a);
+
 private:
     Settings() = default;
     void putInt(const char* key, int32_t v);

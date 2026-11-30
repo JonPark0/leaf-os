@@ -9,6 +9,7 @@
 #include "hal_sys.h"
 #include "hal_wifi.h"
 #include "i18n.h"
+#include "settings.h"
 #include "lua/lua_bindings.h"
 #include "lua/lua_registry.h"
 
@@ -274,6 +275,9 @@ void StoreDetailApp::tapDelete()
     }
     delete_armed_us_ = 0;
     if (appstore::removeApp(local_.id)) {
+        // A later app with the same id must ask again. (The answer belongs to
+        // the id: an app removed some other way keeps it.)
+        core::Settings::instance().setMicPermission(local_.id, core::Settings::kNotAsked);
         installed_ = false;
         local_ = {};
         hint_.setText(tr(STORE_DELETE_OK));
