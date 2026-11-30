@@ -10,6 +10,7 @@
 
 #include "i18n.h"
 #include "kv.h"
+#include "pack_text.h"
 
 namespace core {
 namespace {
@@ -23,22 +24,6 @@ std::string s_val[i18n::MSG_COUNT];
 const char* s_ptr[i18n::MSG_COUNT];
 std::string s_font;
 int s_ui_pad = -1;   // "# ui_pad" (0/1), -1 if the pack didn't set it
-
-// The printf conversions in `s`, in order ("%04d %s %%" -> "ds"). Pack strings
-// are fed to snprintf as the format, so one whose conversions differ from the
-// built-in (a stray %s, or %n) would read/write the wrong varargs.
-std::string fmtSignature(const char* s)
-{
-    std::string sig;
-    for (const char* p = s; *p; ++p) {
-        if (*p != '%') continue;
-        ++p;
-        while (*p && std::strchr("-+ #0123456789.lhz", *p)) ++p;
-        if (!*p) { sig.push_back('!'); break; }
-        if (*p != '%') sig.push_back(*p);
-    }
-    return sig;
-}
 
 FILE* openPack(const char* code)
 {
@@ -77,8 +62,11 @@ bool loadLangPack(const char* code)
         if (!split(line, k, v)) continue;
         const i18n::Msg m = i18n::msgFromName(k.c_str());
         if (m == i18n::MSG_COUNT) { ESP_LOGW(TAG, "unknown key '%s'", k.c_str()); continue; }
-        const bool isFmt = k.size() > 4 && k.compare(k.size() - 4, 4, "_FMT") == 0;
-        if (isFmt && fmtSignature(v.c_str()) != fmtSignature(i18n::builtinEn(m))) {
+        // Pack strings are fed to snprintf as the format wherever the built-in
+        // one is; one whose conversions differ (a stray %s, or %n) would read
+        // or write the wrong arguments.
+        v = pack_text::unescape(v);
+        if (!pack_text::acceptable(k.c_str(), i18n::builtinEn(m), v.c_str())) {
             ESP_LOGW(TAG, "'%s': format specifiers differ from built-in, ignored", k.c_str());
             continue;
         }

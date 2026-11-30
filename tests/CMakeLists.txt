@@ -57,6 +57,21 @@ endif()
 
 add_test(NAME appstore COMMAND test_appstore)
 
+# core/pack_text.h: what a language pack may put in place of a built-in string.
+add_executable(test_pack_text
+    test_main.cpp
+    test_pack_text.cpp)
+target_include_directories(test_pack_text PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../main/core
+                           ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(MSVC)
+    target_compile_options(test_pack_text PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(test_pack_text PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME pack_text COMMAND test_pack_text)
+
 # ota/: firmware version comparison and feed rules.
 set(OTA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/ota)
 
