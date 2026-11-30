@@ -214,6 +214,46 @@
 .pt-sheet__title{margin:0;font-size:17px;font-weight:var(--w)}
 .pt-sheet__body{padding:calc(var(--s) * 3);display:flex;flex-direction:column;gap:calc(var(--s) * 3)}
 
+/* Menu */
+.pt-menu{list-style:none;margin:0;padding:0;background:var(--paper);border:1px solid var(--line);min-width:220px}
+.pt-menu li + li{border-top:1px solid var(--line)}
+.pt-menu .pt-link{display:flex;width:100%;white-space:nowrap;min-height:var(--row);justify-content:center;align-items:flex-start;padding:0 calc(var(--s) * 2);box-sizing:border-box;text-align:left}
+.pt-menu__meta{font-size:13px;color:var(--quiet)}
+/* Path (from Grid) */
+.pt-path{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px;font-family:var(--font-mono);font-size:14px;font-variant-ligatures:none;min-width:0}
+.pt-path .pt-link{color:var(--quiet)}
+.pt-path__cur{font-weight:var(--w-hover);font-variation-settings:'wght' var(--w-hover)}
+/* FileList — files and folders as rows of names in code type */
+.pt-files{list-style:none;margin:0;padding:var(--s) calc(var(--s) * 2)}
+.pt-files li{display:flex;align-items:center;gap:var(--s);min-height:var(--row)}
+.pt-files li.d1{padding-left:calc(var(--s) * 2)}.pt-files li.d2{padding-left:calc(var(--s) * 4)}.pt-files li.d3{padding-left:calc(var(--s) * 6)}
+.pt-files li.d4{padding-left:calc(var(--s) * 8)}.pt-files li.d5{padding-left:calc(var(--s) * 10)}.pt-files li.d6{padding-left:calc(var(--s) * 12)}
+.pt-files__name{flex:1;min-width:0;text-align:left;font:var(--w) 14px/var(--lh-body) var(--font-mono);font-variant-ligatures:none;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-files__name.is-hover,.pt-files__name:focus-visible{font-weight:var(--w-hover)}
+@media (hover:hover){.pt-files__name:hover{font-weight:var(--w-hover)}}
+.pt-files__name[aria-current]{font-weight:var(--w-hover);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.pt-files__size{font-family:var(--font-mono);font-size:13px;color:var(--quiet);white-space:nowrap}
+.pt-files__act{display:inline-flex;align-items:center;min-height:24px;padding:0 2px;font:inherit;font-size:13px;color:var(--quiet);background:none;border:0;cursor:pointer;opacity:0;transition:opacity 140ms ease}
+.pt-files__act .pt-icon{width:16px;height:16px}
+.pt-files__act--word{padding:0 calc(var(--s) * .5);white-space:nowrap}
+.pt-files li:hover .pt-files__act,.pt-files li:focus-within .pt-files__act,.pt-files li.is-hover .pt-files__act,.pt-files li.is-current .pt-files__act{opacity:1}
+.pt-files li.is-dir .pt-files__act:not(.is-on){display:none}
+.pt-files li.is-dir:hover .pt-files__act,.pt-files li.is-dir:focus-within .pt-files__act,.pt-files li.is-dir.is-hover .pt-files__act{display:inline-flex}
+.pt-files li.is-dir .pt-files__act.is-on{opacity:1}
+.pt-files__act.is-hover{color:var(--ink)}.pt-files__act.is-hover .pt-icon{stroke-width:2}
+@media (hover:hover){.pt-files__act:hover{color:var(--ink)}.pt-files__act:hover .pt-icon{stroke-width:2}}
+@media (hover:none){.pt-files__act{opacity:1}.pt-files li.is-dir .pt-files__act{display:inline-flex}}
+.pt-files input{flex:1;min-width:0;font:var(--w) 14px var(--font-mono);font-variant-ligatures:none;padding:2px 0;border:0;border-bottom:2px solid var(--ink);border-radius:0;background:none;color:var(--ink);outline:none}
+
+/* Catalog — things a tool offers to add, one block each */
+.pt-catalog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:calc(var(--s) * 3)}
+.pt-catalog li{display:flex;flex-direction:column;gap:calc(var(--s) * .5);padding-bottom:calc(var(--s) * 2);border-bottom:1px solid var(--line)}
+.pt-catalog p{margin:0}
+.pt-catalog__head{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--s) * 2)}
+.pt-catalog__name{margin:0;font-size:17px;font-weight:var(--w)}
+.pt-catalog__meta{font-size:13px;color:var(--quiet)}
+.pt-catalog__items{font-family:var(--font-mono);font-size:13px;color:var(--quiet);font-variant-ligatures:none}
+
 /* CodeSurface: the console */
 .pt-console{margin:0;padding:var(--s) calc(var(--s) * 2);font-family:var(--font-mono);font-size:14px;line-height:var(--lh-body);white-space:pre-wrap;font-variant-ligatures:none}
 .pt-console .echo{color:var(--quiet)}
@@ -308,24 +348,105 @@ body.lo {
 .lo-panes { grid-row: 3; }
 .lo-toolbar .pt-toolbar__end { flex: 0 0 auto; }
 
-/* ---- tab bar (768px and below) -------------------------------------------- */
+/* ---- tab bar (one pane at a time) ------------------------------------------ */
 .lo-tabbar { display: none; }
 
-/* ---- panes ------------------------------------------------------------------ */
+/* ---- panes ------------------------------------------------------------------
+ * Device | Files | Console with a splitter on each line between them. leaf.js
+ * sets the columns (the side panes' widths, a strip for a hidden one). */
 .lo-panes {
-  --console-w: 380px;
   border-top: 0;
   border-bottom: 0;
-  grid-template-columns: minmax(0, 1fr) 0 var(--console-w);
+  grid-template-columns: minmax(0, 1fr) 0 300px 0 340px;
   grid-template-rows: minmax(0, 1fr);
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-.lo-panes.is-console-hidden { grid-template-columns: minmax(0, 1fr) 0 var(--row); }
+.lo-panes.is-files-hidden > .lo-files-pane,
 .lo-panes.is-console-hidden > .lo-console-pane { display: none; }
 .lo-strip { border-left: 1px solid var(--line); }
 .lo-strip-note { writing-mode: vertical-rl; font-size: 13px; }
 
 .pt-pane__head { white-space: nowrap; }
+
+/* ---- Files pane ---------------------------------------------------------------- */
+.lo-files-pane { position: relative; }
+.lo-files-pane .pt-pane__title { margin-right: 0; }
+/* The path keeps at least 96px; it scrolls sideways, without a bar, to show
+ * its end, and gives up room before any word leaves the head. */
+.lo-crumbs {
+  flex: 0 1 auto;
+  min-width: 96px;
+  margin-right: auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lo-crumbs::-webkit-scrollbar { display: none; }
+.lo-crumbs .pt-path__sep { color: var(--quiet); }
+.lo-files-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  container-name: files;
+}
+.lo-files .pt-files__name { font-size: 13px; }
+.lo-files .pt-files__name:focus-visible { font-variation-settings: 'wght' var(--w-hover); outline-offset: 2px; }
+@media (hover: hover) {
+  .lo-files .pt-files__name:hover { font-variation-settings: 'wght' var(--w-hover); }
+}
+.lo-files .pt-files__size { min-width: 8ch; text-align: right; font-variant-numeric: tabular-nums; }
+.lo-date {
+  min-width: 6ch;
+  text-align: right;
+  font-size: 13px;
+  color: var(--quiet);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@container files (max-width: 400px) { .lo-date { display: none; } }
+.lo-files input { font-size: 13px; }
+.lo-files li.is-editing .pt-files__act,
+.lo-files li.is-editing .lo-date,
+.lo-files li.is-editing .pt-files__size { display: none; }
+.lo-files li.lo-confirm-row {
+  flex-wrap: wrap;
+  gap: var(--s) calc(var(--s) * 2);
+  padding: calc(var(--s) * .5) 0;
+  font-size: 13px;
+}
+.lo-files li.lo-confirm-row .lo-confirm-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.lo-files li.lo-row-note { min-height: 0; padding-bottom: calc(var(--s) * .5); }
+.lo-files li.lo-row-note .pt-error { width: 100%; }
+.lo-files-error { padding: var(--s) calc(var(--s) * 2) 0; }
+.lo-files-empty { margin: 0; padding: var(--s) calc(var(--s) * 2); }
+.lo-files-foot {
+  margin: 0;
+  padding: var(--s) calc(var(--s) * 2);
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lo-files-body .lo-drop { position: absolute; }
+
+/* The Files head's More: a menu under the word, right edges aligned. */
+.lo-menu { position: fixed; z-index: 30; }
+.lo-menu [role="menuitemcheckbox"][aria-checked="true"] {
+  --_w: var(--w-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+
+/* Fonts and Languages: the state words of a group, its progress. */
+.lo-extra-words { display: flex; align-items: baseline; gap: var(--s); white-space: nowrap; }
+.lo-extra-words .pt-sep { color: var(--quiet); }
+.lo-extra-status { margin-top: var(--s); }
 .lo-version {
   min-width: 0;
   overflow: hidden;
@@ -555,30 +676,33 @@ html.lo-resizing { user-select: none; -webkit-user-select: none; }
 /* ---- touch ---------------------------------------------------------------------- */
 @media (any-pointer: coarse) {
   .lo-unit { --kw: var(--hit); }
-  .lo-tabbar { min-height: var(--hit); }
+  .lo-files li { min-height: var(--hit); }
 }
 
-/* ---- 768px and below: one pane at a time behind a word tab bar --------------- */
-@media (max-width: 768px) {
-  .lo-tabbar {
-    display: flex;
-    align-items: center;
-    gap: calc(var(--s) * 2);
-    min-height: calc(var(--s) * 5);
-    padding: 0 calc(var(--s) * 2 + env(safe-area-inset-right)) 0 calc(var(--s) * 2 + env(safe-area-inset-left));
-    border-bottom: 1px solid var(--line);
-  }
-  .lo-panes,
-  .lo-panes.is-console-hidden { grid-template-columns: minmax(0, 1fr); }
-  .lo-split,
-  .lo-strip,
-  .lo-console-pane .pt-pane__toggle { display: none !important; }
-  .lo-panes > .pt-pane { display: none; }
-  .lo-panes[data-tab="device"] > .lo-device,
-  .lo-panes[data-tab="console"] > .lo-console-pane,
-  .lo-panes.is-console-hidden[data-tab="console"] > .lo-console-pane { display: flex; }
-  .lo-console-pane { border-left: 0 !important; }
+/* ---- one pane at a time behind a word tab bar ---------------------------------
+ * At 768px and below, and wherever the side panes cannot have their narrowest
+ * beside the Device pane: leaf.js sets html.lo-narrow (measured). */
+html.lo-narrow .lo-tabbar {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--s) * 2);
+  min-height: calc(var(--s) * 5);
+  padding: 0 calc(var(--s) * 2 + env(safe-area-inset-right)) 0 calc(var(--s) * 2 + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
 }
+@media (any-pointer: coarse) {
+  html.lo-narrow .lo-tabbar { min-height: var(--hit); }
+}
+html.lo-narrow .lo-panes { grid-template-columns: minmax(0, 1fr) !important; }
+html.lo-narrow .lo-split,
+html.lo-narrow .lo-strip,
+html.lo-narrow .pt-pane__toggle { display: none !important; }
+html.lo-narrow .lo-panes > .pt-pane { display: none; }
+html.lo-narrow .lo-panes[data-tab="device"] > .lo-device,
+html.lo-narrow .lo-panes[data-tab="files"] > .lo-files-pane,
+html.lo-narrow .lo-panes[data-tab="console"] > .lo-console-pane { display: flex; }
+html.lo-narrow .lo-files-pane,
+html.lo-narrow .lo-console-pane { border-left: 0 !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .lo-flash { display: none; }
