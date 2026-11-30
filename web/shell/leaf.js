@@ -3064,10 +3064,11 @@ registerProcessor('leaf-mic', LeafMic);
     roll = clamp(roll, -90, 90);
     pitch = clamp(pitch, -90, 90);
     if (dt > 0) {
-      // Turn rates of the move, deg/s: pitch turns about x (bottom edge down
-      // is a negative turn by the right-hand rule), roll about y (right edge
-      // down is positive).
-      motion.spin = [-(pitch - motion.pitch) / dt, (roll - motion.roll) / dt, 0];
+      // Turn rates of the move, deg/s, as the firmware reads them
+      // (main/hal/hal_imu.h): gx > 0 while the top edge comes towards the
+      // viewer (pitch rising), gy > 0 while the right edge does (roll
+      // falling). The same signs as Use Device Motion.
+      motion.spin = [(pitch - motion.pitch) / dt, -(roll - motion.roll) / dt, 0];
       motion.lastMove = performance.now();
     }
     motion.roll = roll;

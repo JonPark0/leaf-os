@@ -78,8 +78,11 @@ inline constexpr float kAccelScale = 8.0f * kGravity / 32768.0f;   // ACC_RANGE 
 inline constexpr float kGyroScale  = 2000.0f / 32768.0f;           // GYR_RANGE ±2000 deg/s
 
 // Where each screen axis (x right, y down, z out of the screen) comes from:
-// the chip's axis and its sign. The same map serves both sensors, which share
-// the chip's frame.
+// the chip's axis and its sign. The same map serves both sensors: each
+// reading is a vector in real space (the gyroscope's by the right-hand rule,
+// as the chip reports it in its own right-handed frame), so moving it to the
+// screen's axes only picks and signs components, even where the map is a
+// mirror image.
 struct AxisMap {
     int8_t from[3];
     int8_t sign[3];
