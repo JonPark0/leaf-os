@@ -50,17 +50,21 @@ esp_err_t init()
 
 void set(uint8_t r, uint8_t g, uint8_t b)
 {
+    const uint8_t red = r >= 128 ? PM1_LED_EN : 0;
     if (!s_owned) {
         if (hal::i2c::readReg8(hal::i2c::kAddrPm1, PM1_PWR_CFG, &s_pm1_cfg, kFreq) != ESP_OK ||
             hal::i2c::readReg8(hal::i2c::kAddrPm1, PM1_GPIO_DRV, &s_pm1_drv, kFreq) != ESP_OK) {
             ESP_LOGW(TAG, "M5PM1 read failed; red left alone");
         } else {
-            s_owned = true;
+            // The level first, then push-pull: boot leaves LED_EN set, and
+            // the other order would flash red on the way in.
+            hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, PM1_LED_EN, red, kFreq);
             hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_GPIO_DRV, PM1_LED_OD, 0, kFreq);
+            s_owned = true;
         }
+    } else {
+        hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, PM1_LED_EN, red, kFreq);
     }
-    if (s_owned)
-        hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, PM1_LED_EN, r >= 128 ? PM1_LED_EN : 0, kFreq);
     writeGB(g >= 128, b >= 128);
 }
 
@@ -68,9 +72,11 @@ void off()
 {
     writeGB(false, false);
     if (!s_owned) return;
-    // Give red back exactly as it was.
-    hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, PM1_LED_EN, s_pm1_cfg & PM1_LED_EN, kFreq);
+    // Give red back exactly as it was: the drive mode first, so restoring
+    // LED_EN cannot light it while the pin is still push-pull.
+    hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, PM1_LED_EN, 0, kFreq);
     hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_GPIO_DRV, PM1_LED_OD, s_pm1_drv & PM1_LED_OD, kFreq);
+    hal::i2c::rmw8(hal::i2c::kAddrPm1, PM1_PWR_CFG, PM1_LED_EN, s_pm1_cfg & PM1_LED_EN, kFreq);
     s_owned = false;
 }
 
