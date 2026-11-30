@@ -1,0 +1,11 @@
+name       = 소음계
+name_en    = Sound meter
+summary    = 주변 소리의 크기를 막대로 보여 줍니다
+summary_en = How loud it is around you, as a bar
+author     = JonPark0
+version    = 1.0.0
+api        = 2
+uses       = mic
+icon       = mic
+entry      = main.lua
+order      = 31

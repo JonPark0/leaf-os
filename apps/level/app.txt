@@ -1,0 +1,11 @@
+name       = 수평계
+name_en    = Level
+summary    = 놓인 면이 수평인지 봅니다. 수평이면 초록 불과 짧은 소리
+summary_en = Is the surface level? A green light and a beep when it is
+author     = JonPark0
+version    = 1.0.0
+api        = 2
+uses       = imu, led, buzzer
+icon       = level
+entry      = main.lua
+order      = 30
