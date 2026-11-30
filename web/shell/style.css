@@ -143,6 +143,20 @@
 /* Field (the hint line only) */
 .pt-hint{margin:0;font-size:13px;color:var(--quiet)}
 
+/* Slider — a hairline track and the dot */
+.pt-slider{width:100%;height:calc(var(--s) * 2);margin:0;background:transparent;cursor:pointer;-webkit-appearance:none;appearance:none}
+.pt-slider::-webkit-slider-runnable-track{height:1px;background:var(--line);transition:background-color 140ms ease}
+.pt-slider::-moz-range-track{height:1px;background:var(--line)}
+.pt-slider::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;margin-top:-4px;border:0;border-radius:var(--radius-round);background:var(--ink);transition:transform 160ms ease}
+.pt-slider::-moz-range-thumb{width:9px;height:9px;border:0;border-radius:var(--radius-round);background:var(--ink)}
+.pt-slider:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pt-slider:focus-visible::-webkit-slider-runnable-track,.pt-slider.is-hover::-webkit-slider-runnable-track{background:var(--ink)}
+@media (hover:hover){.pt-slider:hover:not(:disabled)::-webkit-slider-runnable-track{background:var(--ink)}.pt-slider:hover:not(:disabled)::-webkit-slider-thumb{transform:scale(1.35)}}
+.pt-slider:disabled{opacity:.25;cursor:default}
+
+/* Field (the label only) */
+.pt-label{color:var(--quiet)}
+
 /* InlineError */
 .pt-error{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s) calc(var(--s) * 2);margin:0}
 .pt-error__lead{color:var(--quiet)}
@@ -362,11 +376,92 @@ body.lo {
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .lo-panes.is-files-hidden > .lo-files-pane,
-.lo-panes.is-console-hidden > .lo-console-pane { display: none; }
+.lo-panes.is-console-hidden > .lo-console-pane,
+.lo-panes.is-motion-hidden > .lo-motion-pane { display: none; }
+/* A word this browser cannot offer (Use Device Motion without a sensor). */
+.lo-unavailable { display: none !important; }
 .lo-strip { border-left: 1px solid var(--line); }
+/* The name fills the strip inside its rule (at the window's edge a 32px
+ * name would stick out by the rule's 1px). */
+.lo-strip .pt-strip__name { width: 100%; min-width: 0; }
 .lo-strip-note { writing-mode: vertical-rl; font-size: 13px; }
 
 .pt-pane__head { white-space: nowrap; }
+
+/* The microphone's state in the Device head: quiet while off or blocked; at
+ * 400 with a live level hairline under it while the firmware has it on. */
+.lo-mic {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+.lo-mic-level { display: none; }
+.lo-mic.is-on { color: var(--ink); font-weight: var(--w-hover); font-variation-settings: 'wght' var(--w-hover); }
+.lo-mic.is-on .lo-mic-level { display: block; }
+.lo-mic-level .pt-progress__fill { transition: none; }
+
+/* ---- Motion pane ------------------------------------------------------------------ */
+.lo-motion-pane { position: relative; }
+.lo-motion-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: calc(var(--s) * 2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s);
+}
+/* The tilt pad: a square with its centre lines, the dot where a marble
+ * would roll. */
+.lo-pad {
+  position: relative;
+  flex: none;
+  width: 160px;
+  height: 160px;
+  margin-bottom: var(--s);
+  box-sizing: border-box;
+  border: 1px solid var(--muted);
+  background:
+    linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat,
+    linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.lo-pad.is-dragging { cursor: grabbing; }
+.lo-pad.is-following { cursor: default; }
+.lo-pad:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lo-pad-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: var(--radius-round);
+  background: var(--ink);
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+  pointer-events: none;
+}
+.lo-motion-values { margin: 0; white-space: pre; }
+/* Battery: the cell's voltage the firmware reads, 3.30 to 4.20 V. */
+.lo-battery {
+  width: 100%;
+  max-width: 260px;
+  margin-top: calc(var(--s) * 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s);
+}
+.lo-battery-row { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--s) * 2); }
+.lo-battery-read { white-space: pre; }
+.lo-battery-words { gap: var(--s) calc(var(--s) * 2); }
+.lo-motion-hint { max-width: 260px; text-align: center; }
 
 /* ---- Files pane ---------------------------------------------------------------- */
 .lo-files-pane { position: relative; }
@@ -574,6 +669,30 @@ html.lo-resizing { user-select: none; -webkit-user-select: none; }
 .lo-key-a { top: calc(26.5% - var(--kw) / 2); }
 .lo-key-b { top: calc(39.75% - var(--kw) / 2); }
 
+/* The status LED, above the side keys at the screen's top right. This is the
+ * one place the page shows colour, because it is the hardware's own: an RGB
+ * LED whose three channels are each on or off, mixed additively. Off, it is
+ * an outline. */
+.lo-led {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  box-sizing: border-box;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-round);
+  background: transparent;
+}
+.lo-led[data-color="red"]     { background: #e5322d; border-color: #e5322d; }
+.lo-led[data-color="green"]   { background: #2fb344; border-color: #2fb344; }
+.lo-led[data-color="blue"]    { background: #2f6fdf; border-color: #2f6fdf; }
+.lo-led[data-color="yellow"]  { background: #ffe571; border-color: #ffe571; }
+.lo-led[data-color="cyan"]    { background: #5effff; border-color: #5effff; }
+.lo-led[data-color="magenta"] { background: #ffa1ff; border-color: #ffa1ff; }
+.lo-led[data-color="white"]   { background: #ffffff; border-color: var(--muted); }
+
 /* The line under the screen: the hint, or a note, an error, Powered off. */
 .lo-under {
   width: 100%;
@@ -700,9 +819,11 @@ html.lo-narrow .pt-pane__toggle { display: none !important; }
 html.lo-narrow .lo-panes > .pt-pane { display: none; }
 html.lo-narrow .lo-panes[data-tab="device"] > .lo-device,
 html.lo-narrow .lo-panes[data-tab="files"] > .lo-files-pane,
-html.lo-narrow .lo-panes[data-tab="console"] > .lo-console-pane { display: flex; }
+html.lo-narrow .lo-panes[data-tab="console"] > .lo-console-pane,
+html.lo-narrow .lo-panes[data-tab="motion"] > .lo-motion-pane { display: flex; }
 html.lo-narrow .lo-files-pane,
-html.lo-narrow .lo-console-pane { border-left: 0 !important; }
+html.lo-narrow .lo-console-pane,
+html.lo-narrow .lo-motion-pane { border-left: 0 !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .lo-flash { display: none; }

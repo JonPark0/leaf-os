@@ -23,7 +23,8 @@
     <button type="button" class="pt-link" id="open-settings" data-label="Settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
     <button type="button" class="pt-link" id="open-about" data-label="About" aria-haspopup="dialog" aria-controls="about">About</button>
   </nav>
-  <nav class="pt-toolbar__group" id="group-card" aria-label="SD card">
+  <nav class="pt-toolbar__group" id="group-card" aria-label="Device">
+    <button type="button" class="pt-link" id="sound" data-label="Sound" aria-pressed="true" title="The buzzer's tones through this computer's speakers">Sound</button>
     <button type="button" class="pt-link" id="toolbar-eject" data-card data-label="Eject Card" disabled>Eject Card</button>
   </nav>
   <div class="pt-toolbar__end" id="toolbar-end">
@@ -41,6 +42,7 @@
   <button type="button" class="pt-link" role="tab" id="tab-device" data-pane="device" data-label="Device" aria-controls="pane-device" aria-selected="true">Device</button>
   <button type="button" class="pt-link" role="tab" id="tab-files" data-pane="files" data-label="Files" aria-controls="pane-files" aria-selected="false" tabindex="-1">Files</button>
   <button type="button" class="pt-link" role="tab" id="tab-console" data-pane="console" data-label="Console" aria-controls="pane-console" aria-selected="false" tabindex="-1">Console</button>
+  <button type="button" class="pt-link" role="tab" id="tab-motion" data-pane="motion" data-label="Motion" aria-controls="pane-motion" aria-selected="false" tabindex="-1">Motion</button>
 </nav>
 
 <main class="pt-panes lo-panes" id="panes">
@@ -48,6 +50,7 @@
     <div class="pt-pane__head" id="device-head">
       <h2 class="pt-pane__title" id="device-title">Device</h2>
       <code class="pt-mono pt-quiet pt-tnum lo-version" id="version" title="Firmware version">…</code>
+      <span class="lo-mic" id="mic" role="status" title="The firmware has not asked for the microphone"><span class="lo-mic-word" id="mic-word">Mic off</span><span class="pt-progress lo-mic-level" id="mic-level" aria-hidden="true"><span class="pt-progress__fill"></span></span></span>
       <button type="button" class="pt-link pt-link--quiet" id="keys-word" data-label="Keys" aria-expanded="false" aria-controls="keys" aria-describedby="keys">Keys</button>
     </div>
     <div class="pt-pane__body lo-device-body" id="device-body">
@@ -59,6 +62,7 @@
             <div class="lo-flash" aria-hidden="true"><i class="lo-flash-inv"></i><i class="lo-flash-blk"></i></div>
           </div>
           <div class="lo-keys">
+            <span class="lo-led" id="led" role="img" aria-label="Status LED: off" title="Status LED: off" data-color="off"></span>
             <button type="button" class="pt-link lo-key lo-key-a" id="key-a" data-label="A" aria-label="Side key A">A</button>
             <button type="button" class="pt-link lo-key lo-key-b" id="key-b" data-label="B" aria-label="Side key B">B</button>
           </div>
@@ -126,6 +130,44 @@
     <button type="button" class="pt-strip__name" id="console-show" data-label="Console" title="Show Console"><span>Console</span></button>
     <span class="pt-pane__note lo-strip-note" id="console-note" hidden>New output</span>
   </div>
+
+  <div class="pt-split lo-split" id="split-motion" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize Console and Motion" aria-controls="pane-console pane-motion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"></div>
+
+  <section class="pt-pane lo-motion-pane" id="pane-motion" aria-labelledby="motion-title">
+    <div class="pt-pane__head" id="motion-head">
+      <h2 class="pt-pane__title" id="motion-title">Motion</h2>
+      <button type="button" class="pt-link" id="motion-flat" data-label="Flat" title="Lying flat, face up">Flat</button>
+      <button type="button" class="pt-link" id="motion-upright" data-label="Upright" title="Held upright in portrait, top edge up">Upright</button>
+      <button type="button" class="pt-link" id="motion-shake" data-label="Shake" title="A short shake on top of the tilt">Shake</button>
+      <button type="button" class="pt-link lo-unavailable" id="motion-device" data-label="Use Device Motion" aria-pressed="false">Use Device Motion</button>
+      <button type="button" class="pt-link pt-pane__more" id="motion-more" data-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="motion-menu" aria-label="More: Motion" hidden>More</button>
+      <button type="button" class="pt-link pt-link--quiet pt-pane__toggle" id="motion-hide" data-label="Hide" aria-label="Hide Motion">Hide</button>
+    </div>
+    <div class="lo-motion-body" id="motion-body">
+      <div class="lo-pad" id="pad" tabindex="0" role="group" aria-roledescription="tilt pad" aria-label="Tilt: drag the dot, or use the arrow keys" aria-describedby="motion-acc motion-gyro">
+        <span class="lo-pad-dot" id="pad-dot" aria-hidden="true"></span>
+      </div>
+      <p class="pt-caption pt-mono pt-tnum lo-motion-values" id="motion-acc">x  0.00  y  0.00  z  9.81 m/s²</p>
+      <p class="pt-caption pt-mono pt-tnum lo-motion-values" id="motion-gyro">gx   0.0  gy   0.0  gz   0.0 °/s</p>
+      <p class="pt-hint lo-motion-hint" id="motion-hint">The dot is where a marble would roll: drag it toward a side to lower that side, as far as upright at the edge.</p>
+      <section class="lo-battery" aria-labelledby="battery-title">
+        <div class="lo-battery-row">
+          <label class="pt-label pt-caption" id="battery-title" for="battery-range">Battery</label>
+          <span class="pt-caption pt-mono pt-tnum lo-battery-read" id="battery-read" aria-hidden="true">77 %  3.99 V</span>
+        </div>
+        <input class="pt-slider" id="battery-range" type="range" min="3300" max="4200" step="10" value="3990" aria-valuetext="77 %, 3.99 V">
+        <div class="pt-row pt-caption lo-battery-words" role="group" aria-label="Battery presets">
+          <button type="button" class="pt-link" data-mv="4200" data-label="Full" title="4.20 V, 100 %">Full</button>
+          <button type="button" class="pt-link" data-mv="3500" data-label="Low" title="3.50 V, about 22 %">Low</button>
+          <button type="button" class="pt-link" data-mv="3300" data-label="Empty" title="3.30 V, 0 %">Empty</button>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <div class="pt-strip lo-strip" id="strip-motion" role="group" aria-label="Hidden: Motion" hidden>
+    <button type="button" class="pt-strip__name" id="motion-show" data-label="Motion" title="Show Motion"><span>Motion</span></button>
+  </div>
 </main>
 
 <div class="pt-keytip lo-keytip" id="keys" role="tooltip" hidden>
@@ -140,6 +182,7 @@
 </div>
 
 <ul class="pt-menu lo-menu" id="files-menu" role="menu" aria-label="More: Files" hidden></ul>
+<ul class="pt-menu lo-menu" id="motion-menu" role="menu" aria-label="More: Motion" hidden></ul>
 
 <div class="pt-veil lo-veil" id="veil" hidden></div>
 
@@ -162,6 +205,14 @@
         <label><input type="radio" name="flash" value="off"><span class="pt-link" data-label="Off">Off</span></label>
       </fieldset>
       <p class="pt-hint" id="flash-hint">The screen flashes on a full refresh, as the panel does.</p>
+    </div>
+    <div class="lo-group">
+      <fieldset class="pt-words" id="sound-pref">
+        <legend>Sound</legend>
+        <label><input type="radio" name="sound" value="on" checked><span class="pt-link" data-label="On">On</span></label>
+        <label><input type="radio" name="sound" value="off"><span class="pt-link" data-label="Off">Off</span></label>
+      </fieldset>
+      <p class="pt-hint" id="sound-hint">The buzzer's tones play through this computer once you have tapped or typed on the page, as browsers require.</p>
     </div>
     <div class="lo-group">
       <div><button type="button" class="pt-link" id="reset-layout" data-label="Reset Layout">Reset Layout</button></div>
@@ -197,6 +248,7 @@
         <li>There are no fonts on the SD card, so Japanese and Chinese text is blank, as on a device without them.</li>
         <li>Wi-Fi is simulated, and fetches go through the browser, so they follow its CORS rules.</li>
         <li>Firmware updates cannot be installed.</li>
+        <li>The status LED shows beside the screen, the buzzer plays through this computer (Sound), the microphone is this computer's and runs only while the firmware asks for it, and the motion sensor follows the Motion pane, or your phone with Use Device Motion.</li>
         <li>Eject Card takes the SD card out until you insert it again; a reload always starts with the card in.</li>
       </ul>
     </section>
