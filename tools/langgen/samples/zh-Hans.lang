@@ -141,6 +141,11 @@ STORE_SIZE = 大小: %u KB
 STORE_NET = 访问网络:
 STORE_NET_NONE = 不访问网络
 STORE_NET_NEW = (新增)
+STORE_USES = 使用设备:
+USE_LED = 状态指示灯
+USE_BUZZER = 蜂鸣器
+USE_IMU = 运动传感器
+USE_MIC = 麦克风
 
 # firmware update
 SET_UPDATE = 固件更新

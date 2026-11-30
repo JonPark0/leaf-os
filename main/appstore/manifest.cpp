@@ -89,12 +89,37 @@ AppManifest parseManifest(const std::string& text)
         else if (k == "order")      { int n; if (parseInt(v, n)) m.order = n; }
         else if (k == "api")        { int n; if (parseInt(v, n) && n > 0) m.api = n; }
         else if (k == "net")        m.net = splitList(v);
+        else if (k == "uses") {
+            m.uses.clear();
+            for (std::string& u : splitList(v))
+                if (!usesPart(m, u.c_str())) m.uses.push_back(std::move(u));
+        }
         else if (k == "version") {
             m.version_str = v;
             m.has_version = parseVersion(v, m.version);
         }
     }
     return m;
+}
+
+bool knownUse(const std::string& use)
+{
+    return use == "led" || use == "buzzer" || use == "imu" || use == "mic";
+}
+
+bool usesPart(const AppManifest& m, const char* use)
+{
+    for (const std::string& u : m.uses)
+        if (u == use) return true;
+    return false;
+}
+
+bool validUseName(const std::string& use)
+{
+    if (use.empty() || use.size() > 16) return false;
+    for (char c : use)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+    return true;
 }
 
 bool validId(const std::string& id)

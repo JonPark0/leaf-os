@@ -141,6 +141,11 @@ STORE_SIZE = サイズ: %u KB
 STORE_NET = インターネット接続:
 STORE_NET_NONE = インターネットに接続しない
 STORE_NET_NEW = (新規)
+STORE_USES = デバイスの使用:
+USE_LED = ステータスLED
+USE_BUZZER = ブザー
+USE_IMU = モーションセンサー
+USE_MIC = マイク
 
 # firmware update
 SET_UPDATE = ファームウェア更新

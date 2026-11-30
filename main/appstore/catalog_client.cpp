@@ -57,6 +57,15 @@ bool parseEntry(const cJSON* a, CatalogEntry& e)
         m.net.emplace_back(h->valuestring);
     }
 
+    // Device parts (API level 2); absent in catalogs built before it.
+    const cJSON* uses = cJSON_GetObjectItemCaseSensitive(a, "uses");
+    if (uses && !cJSON_IsArray(uses)) return false;
+    const cJSON* u;
+    cJSON_ArrayForEach(u, uses) {
+        if (!cJSON_IsString(u)) return false;
+        m.uses.emplace_back(u->valuestring);
+    }
+
     const cJSON* files = cJSON_GetObjectItemCaseSensitive(a, "files");
     if (!cJSON_IsArray(files)) return false;
     const cJSON* f;

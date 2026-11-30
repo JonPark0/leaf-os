@@ -59,6 +59,29 @@ TEST(manifest_reads_all_keys)
     EXPECT_STREQ(m.net[1], "geocoding-api.open-meteo.com");
 }
 
+TEST(manifest_uses)
+{
+    const AppManifest m = parseManifest("api = 2\nuses = IMU, led ,, mic, imu\n");
+    EXPECT_EQ(m.uses.size(), 3u);
+    EXPECT_STREQ(m.uses[0], "imu");
+    EXPECT_TRUE(usesPart(m, "imu"));
+    EXPECT_TRUE(usesPart(m, "led"));
+    EXPECT_TRUE(usesPart(m, "mic"));
+    EXPECT_TRUE(!usesPart(m, "buzzer"));
+    EXPECT_TRUE(parseManifest("name = x\n").uses.empty());
+
+    for (const char* u : {"led", "buzzer", "imu", "mic"}) EXPECT_TRUE(knownUse(u));
+    EXPECT_TRUE(!knownUse("nfc"));
+    EXPECT_TRUE(!knownUse("LED"));
+
+    EXPECT_TRUE(validUseName("nfc"));          // unknown here, still well formed
+    EXPECT_TRUE(validUseName("ext-port2"));
+    EXPECT_TRUE(!validUseName(""));
+    EXPECT_TRUE(!validUseName("Mic"));
+    EXPECT_TRUE(!validUseName("a b"));
+    EXPECT_TRUE(!validUseName(std::string(17, 'a')));
+}
+
 TEST(manifest_defaults)
 {
     const AppManifest m = parseManifest("name = x\napi = zero\norder = -5\nversion = 1.0\n");
@@ -188,6 +211,12 @@ TEST(entry_validation)
     e = goodEntry();
     e.m.net.push_back("*.evil.com");
     EXPECT_TRUE(!validateEntry(e, why));
+
+    e = goodEntry();
+    e.m.uses = {"imu", "nfc"};          // a part newer firmware knows: still listed
+    EXPECT_TRUE(validateEntry(e, why));
+    e.m.uses = {"imu", "../x"};
+    EXPECT_TRUE(!validateEntry(e, why));
 }
 
 TEST(install_status)
@@ -227,4 +256,19 @@ TEST(new_hosts_on_update)
 
     AppManifest both = parseManifest("net = b.com, a.com\n");
     EXPECT_TRUE(newHosts(e, &both).empty());
+}
+
+TEST(new_uses_on_update)
+{
+    CatalogEntry e = goodEntry();
+    e.m.uses = {"imu", "mic"};
+    EXPECT_EQ(newUses(e, nullptr).size(), 2u);
+
+    AppManifest old = parseManifest("uses = imu\n");
+    const auto added = newUses(e, &old);
+    EXPECT_EQ(added.size(), 1u);
+    EXPECT_STREQ(added[0], "mic");
+
+    AppManifest both = parseManifest("uses = mic, imu\n");
+    EXPECT_TRUE(newUses(e, &both).empty());
 }

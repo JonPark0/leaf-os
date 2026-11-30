@@ -32,7 +32,14 @@ struct AppManifest {
     int api = 1;
     int order = 100;
     std::vector<std::string> net;   // lower-cased host names
+    std::vector<std::string> uses;  // device parts it may use (knownUse), lower-cased
 };
+
+// The device parts an app can list in `uses` (Lua API level 2): "led",
+// "buzzer", "imu", "mic".
+bool knownUse(const std::string& use);
+// `m` lists `use`.
+bool usesPart(const AppManifest& m, const char* use);
 
 // Parse app.txt text. Unknown keys are ignored; malformed values fall back to
 // the defaults above (validate separately where that matters).
@@ -40,6 +47,9 @@ AppManifest parseManifest(const std::string& text);
 
 // [a-z0-9-]{1,32}, not starting with '-'.
 bool validId(const std::string& id);
+// A `uses` entry as written: [a-z0-9-]{1,16}. A well-formed name this firmware
+// does not know passes, so a catalog with a newer part still lists the app.
+bool validUseName(const std::string& use);
 // A DNS host name: labels of [a-z0-9-] (lower case), dot separated, <= 253.
 bool validHost(const std::string& host);
 // A file path inside an app folder: [A-Za-z0-9._/-], no empty / "." / ".."

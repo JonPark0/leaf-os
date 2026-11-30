@@ -44,5 +44,7 @@ Status status(const CatalogEntry& e, const AppManifest* installed, int api_level
 // Hosts in the entry's `net` that the installed version does not have (all of
 // them when nothing is installed).
 std::vector<std::string> newHosts(const CatalogEntry& e, const AppManifest* installed);
+// The same for the device parts in `uses`.
+std::vector<std::string> newUses(const CatalogEntry& e, const AppManifest* installed);
 
 }  // namespace appstore
