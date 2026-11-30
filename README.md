@@ -65,7 +65,10 @@ The firmware's own sources also build for the browser: everything except
 https://jonpark0.github.io/leaf-os/emulator/ (rebuilt from `main`). Tap the
 screen; `A` and `B` beside it are the side keys. The Files pane is the SD
 card (upload, rename, delete, eject and insert); Settings → Fonts and
-Languages puts the SD fonts and the ja / zh language packs on it. The card
+Languages puts the SD fonts and the ja / zh language packs on it. The status
+LED shows beside the screen, the buzzer plays through the computer (`Sound`),
+the microphone is the computer's, and the Motion pane tilts the device and
+sets its battery; 설정 → 시스템 상태 → 하드웨어 점검 shows them all. The card
 and the firmware's settings are kept in the browser.
 
 ```bash

@@ -1,6 +1,7 @@
 # RGB LED, buzzer, microphone and IMU
 
-Status: design, 2026-11-30.
+Status: stage 1 built (HAL, drivers, browser versions, test page), 2026-11-30.
+Stage 2 (Lua) next.
 
 ## Goal
 
@@ -17,16 +18,17 @@ recognition beyond tilt and shake, the RTC alarm.
 
 ## 1. The hardware
 
-From M5Stack's PaperMono-Lite documentation and its Arduino examples. The pins
-come from pages whose pin table did not read cleanly, so each is checked on
-the device (§7) before its driver is relied on.
+From M5Stack's PaperMono-Lite documentation, checked against M5Unified's
+PaperMono support (the LED, the buzzer pin, the microphone's pins, power
+sequence and slot). Each is still checked on the device (§7) before anything
+relies on it.
 
 | Part | Connection | Notes |
 |---|---|---|
 | RGB LED, red | M5PM1 `LED_EN_PP` | M5PM1 drives it on its own at power-on (download mode flashes it); on/off only |
-| RGB LED, green / blue | M5IOE1 PYG8 (`PWM2`) / PYG9 (`PWM1`) | PWM-capable |
+| RGB LED, green / blue | M5IOE1 PYG8 (`PWM2`) / PYG9 (`PWM1`) | PWM-capable; driven on/off for now, so the LED shows eight colours |
 | Buzzer | `BB_PWM`, ESP32-S3 GPIO42 | passive: needs a tone, not a level |
-| PDM microphone LMD4737T261-AC02 | CLK GPIO45, DATA GPIO46; power M5IOE1 PYG12 (`PDM_VDD_EN`) | ESP32-S3 I2S in PDM RX mode |
+| PDM microphone LMD4737T261-AC02 | CLK GPIO45, DATA GPIO46; power M5IOE1 PYG12 (`PDM_VDD_EN`) after the M5PM1 boost | ESP32-S3 I2S in PDM RX mode, right slot |
 | BMI270 IMU | system I²C, 0x68 (`hal::i2c::kAddrImu`) | needs Bosch's ~8 KB configuration blob loaded at init (BSD-3-Clause) |
 
 ## 2. HAL
@@ -36,31 +38,40 @@ version in `web/hal/`. All non-blocking; nothing allocates per call.
 
 ```cpp
 namespace hal::led {      // RGB status LED
-esp_err_t init();
-void set(uint8_t r, uint8_t g, uint8_t b);   // red is on when r >= 128; green / blue are PWM
-void off();
+esp_err_t init();                            // green / blue as outputs, off
+void set(uint8_t r, uint8_t g, uint8_t b);   // a channel is on at >= 128
+void off();                                  // all off; red back to M5PM1
 }
 namespace hal::buzzer {
 esp_err_t init();
-void tone(int hz, int ms);   // replaces a tone already playing; 0 Hz = silence
+void tone(int hz, int ms);   // replaces a tone already playing; hz <= 0 is silence
 void stop();
 bool busy();
 }
 namespace hal::mic {
 esp_err_t start(int sample_rate = 16000);   // powers the mic (PYG12) and starts I2S PDM
+bool running();
 int  read(int16_t* out, int max);           // samples available now, mono; never waits
-int  level();                               // 0..1000, RMS of the last ~50 ms
+int  level();                               // 0..1000: the last ~50 ms, -70..-10 dBFS
 void stop();                                // stops I2S and cuts the mic's power
 }
 namespace hal::imu {
-esp_err_t init();                           // loads the BMI270 config; low-power until read
-struct Sample { float ax, ay, az; float gx, gy, gz; };   // m/s², deg/s, portrait axes
-bool read(Sample& out);
+struct Sample { float ax, ay, az; float gx, gy, gz; };   // m/s², deg/s, screen axes
+esp_err_t init();                           // loads the BMI270 config, then suspends it
+bool ready();
+bool read(Sample& out);                     // the first read wakes it (~50 ms)
+void sleep();
 }
 ```
 
 - Axes are the screen's: x right, y down, z out of the screen, so code above
-  the HAL never thinks about how the chip is mounted.
+  the HAL never thinks about how the chip is mounted. The accelerometer reads
+  the reaction to gravity: flat and face up is z = +9.81 m/s², upright in
+  portrait is y = -9.81. The chip's mounting is one table
+  (`hal/sensor_math.h`), identity until the device shows otherwise.
+- The microphone level is on a dB scale (0 at -70 dBFS, 1000 at -10 dBFS):
+  the PDM mic's output is low, and a log scale keeps both a quiet room and
+  speech on the bar. It is computed the same way in the browser.
 - The red channel: M5PM1 normally owns it. `hal::led` takes it only while an
   owner has set a colour, and gives it back on `off()`.
 - The microphone stays powered only between `start()` and `stop()`.
@@ -93,6 +104,7 @@ bool read(Sample& out);
 | Buzzer | Web Audio square wave at the frequency, with a `Sound` on/off word (off until the first tap on the page, as browsers require) |
 | Microphone | `getUserMedia`, mono, resampled to the requested rate; the browser asks first; a `Microphone` word shows whether it is on and its level |
 | IMU | a `Motion` pane: drag a dot to tilt (pitch and roll), `Shake`, `Flat`; on a phone, the phone's own motion when the user allows it |
+| Battery | a `Battery` slider, 3.30 to 4.20 V, with `Full` · `Low` · `Empty`; the firmware's percentage follows (the browser's battery was a fixed 3.99 V before) |
 
 The firmware sees the same HAL calls and values either way.
 
