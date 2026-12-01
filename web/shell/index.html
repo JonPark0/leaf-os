@@ -23,6 +23,9 @@
     <button type="button" class="pt-link" id="open-settings" data-label="Settings" aria-haspopup="dialog" aria-controls="settings">Settings</button>
     <button type="button" class="pt-link" id="open-about" data-label="About" aria-haspopup="dialog" aria-controls="about">About</button>
   </nav>
+  <nav class="pt-toolbar__group" id="group-card" aria-label="SD card">
+    <button type="button" class="pt-link" id="toolbar-eject" data-card data-label="Eject Card" disabled>Eject Card</button>
+  </nav>
   <div class="pt-toolbar__end" id="toolbar-end">
     <span class="pt-quiet pt-tnum" id="storage-status" role="status"></span>
     <span class="pt-sep" id="toolbar-sep" aria-hidden="true">|</span>
@@ -36,6 +39,7 @@
 
 <nav class="lo-tabbar" id="tabbar" role="tablist" aria-label="Panes">
   <button type="button" class="pt-link" role="tab" id="tab-device" data-pane="device" data-label="Device" aria-controls="pane-device" aria-selected="true">Device</button>
+  <button type="button" class="pt-link" role="tab" id="tab-files" data-pane="files" data-label="Files" aria-controls="pane-files" aria-selected="false" tabindex="-1">Files</button>
   <button type="button" class="pt-link" role="tab" id="tab-console" data-pane="console" data-label="Console" aria-controls="pane-console" aria-selected="false" tabindex="-1">Console</button>
 </nav>
 
@@ -78,7 +82,33 @@
     </div>
   </section>
 
-  <div class="pt-split lo-split" id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize Device and Console" aria-controls="pane-device pane-console" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64"></div>
+  <div class="pt-split lo-split" id="split-files" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize Device and Files" aria-controls="pane-device pane-files" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+
+  <section class="pt-pane lo-files-pane" id="pane-files" aria-labelledby="files-title">
+    <div class="pt-pane__head" id="files-head">
+      <h2 class="pt-pane__title" id="files-title">Files</h2>
+      <nav class="pt-path lo-crumbs" id="crumbs" aria-label="Folder"></nav>
+      <button type="button" class="pt-link" id="files-upload" data-label="Upload" disabled>Upload</button>
+      <button type="button" class="pt-link" id="files-newfolder" data-label="New Folder" disabled>New Folder</button>
+      <button type="button" class="pt-link" id="files-eject" data-card data-label="Eject Card" disabled>Eject Card</button>
+      <button type="button" class="pt-link pt-pane__more" id="files-more" data-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="files-menu" aria-label="More: Files">More</button>
+      <button type="button" class="pt-link pt-link--quiet pt-pane__toggle" id="files-hide" data-label="Hide" aria-label="Hide Files">Hide</button>
+    </div>
+    <p class="pt-error pt-caption lo-files-error" id="files-error" role="alert" hidden><span><span class="pt-error__lead">Error — </span><span id="files-error-text"></span></span> <button type="button" class="pt-link pt-link--quiet" id="files-error-dismiss" data-label="Dismiss">Dismiss</button></p>
+    <div class="lo-files-body" id="files-body">
+      <ul class="pt-files lo-files" id="files-list" aria-label="Files in the folder"></ul>
+      <p class="pt-caption pt-quiet lo-files-empty" id="files-empty" hidden></p>
+      <div class="pt-drop lo-drop" id="files-drop" hidden></div>
+    </div>
+    <p class="pt-caption pt-quiet pt-tnum lo-files-foot" id="files-foot"></p>
+    <input class="lo-visually-hidden" id="files-input" type="file" multiple tabindex="-1" aria-hidden="true">
+  </section>
+
+  <div class="pt-strip lo-strip" id="strip-files" role="group" aria-label="Hidden: Files" hidden>
+    <button type="button" class="pt-strip__name" id="files-show" data-label="Files" title="Show Files"><span>Files</span></button>
+  </div>
+
+  <div class="pt-split lo-split" id="split-console" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize Files and Console" aria-controls="pane-files pane-console" aria-valuemin="0" aria-valuemax="100" aria-valuenow="75"></div>
 
   <section class="pt-pane lo-console-pane" id="pane-console" aria-labelledby="console-title">
     <div class="pt-pane__head" id="console-head">
@@ -92,7 +122,7 @@
     <pre class="pt-console lo-console" id="console" tabindex="0" aria-label="Console output"></pre>
   </section>
 
-  <div class="pt-strip lo-strip" id="strip" role="group" aria-label="Hidden: Console" hidden>
+  <div class="pt-strip lo-strip" id="strip-console" role="group" aria-label="Hidden: Console" hidden>
     <button type="button" class="pt-strip__name" id="console-show" data-label="Console" title="Show Console"><span>Console</span></button>
     <span class="pt-pane__note lo-strip-note" id="console-note" hidden>New output</span>
   </div>
@@ -108,6 +138,8 @@
     <div><dt>Swipe up</dt><dd>from the bottom edge: home</dd></div>
   </dl>
 </div>
+
+<ul class="pt-menu lo-menu" id="files-menu" role="menu" aria-label="More: Files" hidden></ul>
 
 <div class="pt-veil lo-veil" id="veil" hidden></div>
 
@@ -137,6 +169,7 @@
     <section class="lo-group" aria-labelledby="storage-title">
       <h3 class="lo-h3" id="storage-title">Storage</h3>
       <p class="pt-quiet lo-p" id="storage-what">This browser keeps the SD card (your books, apps and reading positions) and the firmware's settings.</p>
+      <div><button type="button" class="pt-link" id="settings-extras" data-label="Fonts and Languages" aria-haspopup="dialog" aria-controls="extras">Fonts and Languages</button></div>
       <div><button type="button" class="pt-link" id="erase" data-label="Erase Card and Settings">Erase Card and Settings</button></div>
       <div class="lo-confirm" id="erase-confirm" hidden>
         <p class="lo-p" id="erase-question">Erase the SD card and settings saved in this browser?</p>
@@ -164,6 +197,7 @@
         <li>There are no fonts on the SD card, so Japanese and Chinese text is blank, as on a device without them.</li>
         <li>Wi-Fi is simulated, and fetches go through the browser, so they follow its CORS rules.</li>
         <li>Firmware updates cannot be installed.</li>
+        <li>Eject Card takes the SD card out until you insert it again; a reload always starts with the card in.</li>
       </ul>
     </section>
     <p class="pt-caption pt-quiet">Firmware <code class="pt-mono pt-tnum lo-ink" id="about-version">…</code></p>
@@ -171,6 +205,19 @@
       <a class="pt-link" href="https://github.com/JonPark0/leaf-os" rel="noopener" data-label="Source on GitHub">Source on GitHub</a>
       <a class="pt-link" href="https://github.com/JonPark0/leaf-os/blob/main/docs/design/web-emulator.md" rel="noopener" data-label="Design notes">Design notes</a>
     </div>
+  </div>
+</section>
+
+<section class="pt-sheet lo-sheet" id="extras" role="dialog" aria-modal="true" aria-labelledby="extras-title" hidden>
+  <div class="pt-sheet__head">
+    <h2 class="pt-sheet__title" id="extras-title">Fonts and Languages</h2>
+    <button type="button" class="pt-link pt-link--quiet" data-close data-label="Close">Close</button>
+  </div>
+  <div class="pt-sheet__body">
+    <p class="lo-p">Fonts and language packs for the SD card, from this site. Install copies a group's files to /sd; Remove deletes exactly those files.</p>
+    <p class="pt-hint" id="extras-status" role="status">Loading the list</p>
+    <ul class="pt-catalog" id="extras-list"></ul>
+    <p class="pt-hint">Then on the device: 설정 → 언어 for a language, 설정 → 화면 / 글꼴 for the font family and size. Both apply after a restart (전원 → 재시작).</p>
   </div>
 </section>
 

@@ -63,8 +63,10 @@ See `docs/design/ota-update.md`.
 The firmware's own sources also build for the browser: everything except
 `main/hal/` and the panel driver, which `web/` replaces. Try it at
 https://jonpark0.github.io/leaf-os/emulator/ (rebuilt from `main`). Tap the
-screen; `A` and `B` beside it are the side keys. Books added with `Add Books`
-(or dropped on the page) and the firmware's settings are kept in the browser.
+screen; `A` and `B` beside it are the side keys. The Files pane is the SD
+card (upload, rename, delete, eject and insert); Settings → Fonts and
+Languages puts the SD fonts and the ja / zh language packs on it. The card
+and the firmware's settings are kept in the browser.
 
 ```bash
 emcmake cmake -S web -B build/web

@@ -41,7 +41,7 @@ The firmware side needed one refactor: the boot sequence moved out of
 | display | full and partial refreshes go to the page with their kind; the page flashes on a full one |
 | touch, keys | the page reports pointer and the A/B buttons (arrow keys too); clamping and long-press / repeat timing as on the device. Presses are queued, so a click shorter than a 16 ms tick still arrives as Down then Up |
 | NVS | `localStorage` (`leafos.nvs.*`). On GitHub Pages that storage belongs to `jonpark0.github.io`, which every project page of the account shares |
-| SD card | `/sd`, kept in IndexedDB; seeded with the sample books, the Lua apps and `/sd/.wifi.txt` |
+| SD card | `/sd`, kept in IndexedDB; seeded with the sample books, the Lua apps and `/sd/.wifi.txt`. The page can take the card out and put it back (`leaf_card_set`): while it is out the firmware sees `NoCard`, exactly as when the card-detect line drops |
 | Wi-Fi | a simulated station on the browser's own connection; a scan lists three fixed open networks, so the emulator never asks for (and never stores) a Wi-Fi password |
 | HTTP | `fetch()`: the catalog and update feed are on the same site; a Lua app's API must allow CORS |
 | RTC | the browser's local clock (설정 → 시간 offsets it for the session) |
@@ -62,11 +62,24 @@ its own language.
 - Device pane: the 480 x 800 screen with the side keys as the words `A` and
   `B` where the real keys sit, `Keys` for the keyboard and gesture hints, and
   loading, errors and power-off in place of the screen.
+- Files pane: the SD card as a file list (folders first, dot-files hidden
+  unless asked): `Upload` and drops into the folder shown, `Download`,
+  `Rename`, `Delete` (asks first; folders go with their contents), `New
+  Folder`, and `Eject Card` / `Insert Card`. It re-lists after each save, so
+  files the firmware writes (reading positions, app state, installed apps)
+  show up.
 - Console pane: the firmware's log lines (its serial output), `Copy`,
-  `Clear`, `Hide`; a splitter between the panes. At 768 px and below the two
-  panes sit behind a `Device · Console` word tab bar.
-- Settings: theme, the full-refresh flash, `Reset Layout`, and `Erase Card
-  and Settings`. About: what this is and how it differs from the device.
+  `Clear`, `Hide`; splitters between the panes. When the window is too
+  narrow for the side panes (768 px and below, or measured), they sit behind
+  a `Device · Files · Console` word tab bar.
+- Settings: theme, the full-refresh flash, `Reset Layout`, `Fonts and
+  Languages`, and `Erase Card and Settings`. About: what this is and how it
+  differs from the device.
+- Fonts and Languages: the SD-card font set and the sample language packs,
+  in four groups (Korean fonts; Japanese; Chinese, Simplified; Chinese,
+  Traditional), each installed onto the card with its files checked by
+  SHA-256, then chosen on the device in 설정 → 언어 and 설정 → 화면 / 글꼴
+  (a restart applies them; on the page that is a reload).
 - Files dropped anywhere on the page go to `/sd/Books`. The SD card is kept
   in IndexedDB and saved by one tab at a time; erasing in one tab tells the
   others.
@@ -77,6 +90,12 @@ its own language.
   4.0.10, the `emscripten/emsdk` image) writes the page to `build/web/site/`.
 - CI builds it for every pull request ("Web build"), so a change that breaks
   the browser build shows up there.
+- `web/tools/build_sd_extras.py` makes those groups: the font set of
+  `docs/LANGUAGE_PACKS.md` (30 files, about 30 MB) with `tools/fontgen`, from
+  Google Fonts' files at a pinned commit, checked by SHA-256, plus the
+  sample packs and the fonts' OFL texts; `pages.yml` runs it in its own job
+  and publishes it at `/emulator/sd-extras/`. Without it the page says fonts
+  and languages are not part of the build.
 - `pages.yml` builds it next to the catalog and the update feed and publishes
   it at `/emulator/`. It runs on every push to `main` that touches the
   firmware, the apps, `web/` or the sample books. If the emulator does not
@@ -101,9 +120,9 @@ the reader's position files.
 What does not:
 
 - Refreshes are instant; the device takes about 0.7 s (partial) and 4 s (full).
-- Fonts on the SD card are not in the seed (the font sources are not in the
-  repository), so Japanese and Chinese text shows blank, as on a device with
-  no SD fonts.
+- Fonts on the SD card are not in the seed: until a group from Fonts and
+  Languages is installed, Japanese and Chinese text shows blank, as on a
+  device with no SD fonts.
 - The scan list, signal strength and battery are fixed values.
 - A Lua app whose API does not allow cross-origin requests fails with
   "offline"-like errors in the browser only.
