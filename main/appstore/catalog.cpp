@@ -24,6 +24,8 @@ bool validateEntry(const CatalogEntry& e, std::string& why)
     if (m.name.empty())            { why = "no name"; return false; }
     for (const std::string& h : m.net)
         if (!validHost(h))         { why = "bad host " + h; return false; }
+    for (const std::string& u : m.uses)
+        if (!validUseName(u))      { why = "bad use " + u; return false; }
     if (e.files.empty())           { why = "no files"; return false; }
     if (e.files.size() > kMaxFiles) { why = "too many files"; return false; }
 
@@ -55,15 +57,27 @@ Status status(const CatalogEntry& e, const AppManifest* installed, int api_level
     return installed ? Status::UpdateAvailable : Status::NotInstalled;
 }
 
-std::vector<std::string> newHosts(const CatalogEntry& e, const AppManifest* installed)
+namespace {
+// What `now` lists that `before` does not (everything without a `before`).
+std::vector<std::string> added(const std::vector<std::string>& now,
+                               const std::vector<std::string>* before)
 {
     std::vector<std::string> out;
-    for (const std::string& h : e.m.net) {
-        const bool had = installed &&
-            std::find(installed->net.begin(), installed->net.end(), h) != installed->net.end();
-        if (!had) out.push_back(h);
-    }
+    for (const std::string& s : now)
+        if (!before || std::find(before->begin(), before->end(), s) == before->end())
+            out.push_back(s);
     return out;
+}
+}  // namespace
+
+std::vector<std::string> newHosts(const CatalogEntry& e, const AppManifest* installed)
+{
+    return added(e.m.net, installed ? &installed->net : nullptr);
+}
+
+std::vector<std::string> newUses(const CatalogEntry& e, const AppManifest* installed)
+{
+    return added(e.m.uses, installed ? &installed->uses : nullptr);
 }
 
 }  // namespace appstore

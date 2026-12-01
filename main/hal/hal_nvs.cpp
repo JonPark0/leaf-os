@@ -56,6 +56,11 @@ void putStr(const char* key, const std::string& value)
     if (s_handle) nvs_set_str(s_handle, key, value.c_str());
 }
 
+void erase(const char* key)
+{
+    if (s_handle) nvs_erase_key(s_handle, key);
+}
+
 void commit()
 {
     if (s_handle) nvs_commit(s_handle);

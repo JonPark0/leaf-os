@@ -10,6 +10,11 @@
 #include "lua.hpp"
 
 #include "display_manager.h"
+#include "hal_buzzer.h"
+#include "hal_led.h"
+#include "hal_mic.h"
+#include "mic_prompt.h"
+#include "settings.h"
 #include "font.h"
 #include "i18n.h"
 #include "iconset.h"
@@ -106,6 +111,7 @@ void LuaApp::onCreate(const AppContext& ctx)
     screen_.add(&view_);
 
     makeBackButton(back_, ctx);
+    back_.onClick([this] { leave(); });
     screen_.add(&back_);              // on top of the Lua canvas
 
     // Optional per-app icon sheet.
@@ -145,28 +151,156 @@ void LuaApp::onCreate(const AppContext& ctx)
 
 void LuaApp::onResume()
 {
+    // The card may have gone while a page covered this one (only the top app
+    // hears onSystemChanged).
+    if (dirGone()) { leave(); return; }
+    // A prompt that never opened (dropped for another push in the same tick)
+    // was not a no.
+    if (mic_prompted_ && MicPromptApp::shownCount() == prompt_serial_) mic_prompted_ = false;
+    front_ = true;
     callCb("on_show", 0);
     screen_.invalidateAll();
 }
 
-void LuaApp::onPause() { callCb("on_hide", 0); }
+void LuaApp::onPause()
+{
+    front_ = false;
+    callCb("on_hide", 0);
+    releaseDevices();
+}
 
 void LuaApp::onDestroy()
 {
+    front_ = false;
+    // Finalizers run in lua_close; with front_ off they cannot turn anything
+    // on, and releasing after it catches anything they tried.
     if (L_) { lua_close(L_); L_ = nullptr; }
+    releaseDevices();
+}
+
+void LuaApp::leave()
+{
+    front_ = false;
+    releaseDevices();
+    if (ctx_.pop) ctx_.pop();
+}
+
+bool LuaApp::dirGone() const
+{
+    struct stat st{};
+    return ::stat(dir_.c_str(), &st) != 0;
 }
 
 void LuaApp::onTick()
 {
+    idleDevices();
     if (callCb("on_tick", 0)) screen_.invalidateAll();
+}
+
+std::string LuaApp::displayName() const
+{
+    if (core::i18n::lang() == core::i18n::En && !manifest_.name_en.empty()) return manifest_.name_en;
+    return manifest_.name.empty() ? manifest_.id : manifest_.name;
+}
+
+// ---- device parts -----------------------------------------------------------
+
+LuaApp::Access LuaApp::ledSet(uint8_t r, uint8_t g, uint8_t b)
+{
+    if (!appstore::usesPart(manifest_, "led")) return Access::NoPermission;
+    if (!front_) return Access::Unavailable;
+    hal::led::set(r, g, b);
+    led_on_ = true;
+    return Access::Ok;
+}
+
+LuaApp::Access LuaApp::ledOff()
+{
+    if (!appstore::usesPart(manifest_, "led")) return Access::NoPermission;
+    if (!front_) return Access::Unavailable;
+    hal::led::off();
+    led_on_ = false;
+    return Access::Ok;
+}
+
+LuaApp::Access LuaApp::tone(int hz, int ms)
+{
+    if (!appstore::usesPart(manifest_, "buzzer")) return Access::NoPermission;
+    if (!front_) return Access::Unavailable;
+    hal::buzzer::tone(hz, ms);
+    tone_on_ = true;
+    return Access::Ok;
+}
+
+LuaApp::Access LuaApp::toneStop()
+{
+    if (!appstore::usesPart(manifest_, "buzzer")) return Access::NoPermission;
+    if (!front_) return Access::Unavailable;
+    hal::buzzer::stop();
+    tone_on_ = false;
+    return Access::Ok;
+}
+
+LuaApp::Access LuaApp::imuRead(hal::imu::Sample& out)
+{
+    if (!appstore::usesPart(manifest_, "imu")) return Access::NoPermission;
+    if (!front_) return Access::Unavailable;
+    // Counted as on before the read: a read that fails may still have woken it.
+    imu_on_ = true;
+    imu_last_us_ = hal::sys::nowUs();
+    if (!hal::imu::read(out)) return Access::Unavailable;   // wakes it (and loads it the first time)
+    return Access::Ok;
+}
+
+LuaApp::Access LuaApp::micLevel(int& out)
+{
+    if (!appstore::usesPart(manifest_, "mic")) return Access::NoPermission;
+    if (!front_) return Access::Unavailable;
+    switch (core::Settings::instance().micPermission(manifest_.id)) {
+        case core::Settings::kDenied:
+            return Access::Denied;
+        case core::Settings::kNotAsked:
+            // Ask once per run: a Back from the prompt is a no for now, so an
+            // app that asks again in on_show does not bring it straight back.
+            if (mic_prompted_ || !ctx_.push) return Access::Denied;
+            mic_prompted_ = true;
+            prompt_serial_ = MicPromptApp::shownCount();
+            ctx_.push(new MicPromptApp(manifest_.id, displayName()));
+            return Access::Asking;
+        case core::Settings::kAllowed:
+            break;
+    }
+    if (!mic_on_) {
+        if (hal::mic::start() != ESP_OK) return Access::Unavailable;
+        mic_on_ = true;
+        // Let the level's 50 ms window fill, so the first reading is real.
+        hal::sys::delayMs(kMicWarmMs);
+    }
+    mic_last_us_ = hal::sys::nowUs();
+    out = hal::mic::level();
+    return Access::Ok;
+}
+
+void LuaApp::releaseDevices()
+{
+    if (led_on_)  { hal::led::off(); led_on_ = false; }
+    if (tone_on_) { hal::buzzer::stop(); tone_on_ = false; }
+    if (mic_on_)  { hal::mic::stop(); mic_on_ = false; }
+    if (imu_on_)  { hal::imu::sleep(); imu_on_ = false; }
+}
+
+void LuaApp::idleDevices()
+{
+    const int64_t now = hal::sys::nowUs();
+    if (mic_on_ && now - mic_last_us_ > kIdleUs) { hal::mic::stop(); mic_on_ = false; }
+    if (imu_on_ && now - imu_last_us_ > kIdleUs) { hal::imu::sleep(); imu_on_ = false; }
 }
 
 void LuaApp::onSystemChanged()
 {
-    struct stat st{};
-    if (::stat(dir_.c_str(), &st) != 0) {          // card / folder gone
+    if (dirGone()) {                                // card / folder gone
         ESP_LOGI(TAG, "%s vanished — leaving", dir_.c_str());
-        if (ctx_.pop) ctx_.pop();
+        leave();
     }
 }
 

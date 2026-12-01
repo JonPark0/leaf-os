@@ -83,6 +83,15 @@ enum Lang { Ko = 0, En = 1 };
     X(STORE_NET,          "인터넷 접속:",        "Internet access:")            \
     X(STORE_NET_NONE,     "인터넷 접속 안 함",   "No internet access")          \
     X(STORE_NET_NEW,      "(새로 추가)",         "(new)")                       \
+    X(STORE_USES,         "기기 사용:",          "Uses on the device:")         \
+    X(USE_LED,            "상태 LED",            "Status LED")                  \
+    X(USE_BUZZER,         "부저",                "Buzzer")                      \
+    X(USE_IMU,            "움직임 센서",         "Motion sensor")               \
+    X(USE_MIC,            "마이크",              "Microphone")                  \
+    X(MIC_ASK,            "이 앱이 마이크를 사용하려고 합니다.", "This app wants to use the microphone.") \
+    X(MIC_ASK_NOTE,       "답은 기억됩니다. 앱을 지우면 다시 묻습니다.", "Your answer is kept; deleting the app asks again.") \
+    X(MIC_ALLOW,          "허용",                "Allow")                       \
+    X(MIC_DENY,           "거부",                "Deny")                        \
     /* firmware update */                                                       \
     X(SET_UPDATE,         "펌웨어 업데이트",     "Firmware update")              \
     X(UPD_CURRENT,        "현재 버전: %s",       "Installed: %s")                \

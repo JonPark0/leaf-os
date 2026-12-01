@@ -23,6 +23,9 @@ MAX_FILES = 32
 MAX_FILE_BYTES = 256 * 1024
 MAX_APP_BYTES = 1024 * 1024
 MAX_INDEX_BYTES = 64 * 1024
+# Device parts an app may list in `uses` (appstore::knownUse).
+KNOWN_USES = {"led", "buzzer", "imu", "mic"}
+MAX_NAME_CHARS = 24
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 VERSION_RE = re.compile(r"^(\d{1,5})\.(\d{1,5})\.(\d{1,5})$")
@@ -96,10 +99,24 @@ def build_entry(app_dir, errors):
     for key in ("name", "summary"):
         if not m.get(key):
             err(f"missing {key}")
+    # Names show on a tile and on the microphone prompt; keep them short.
+    for key in ("name", "name_en"):
+        if len(m.get(key, "")) > MAX_NAME_CHARS:
+            err(f"{key} is over {MAX_NAME_CHARS} characters")
     net = [h.strip().lower() for h in m.get("net", "").split(",") if h.strip()]
     for h in net:
         if not valid_host(h):
             err(f"bad host in net: {h}")
+    # Device parts (Lua API level 2, docs/APP_KIT.md). Firmware before level 2
+    # has no `uses` and would run the app without them, so it must ask for 2.
+    uses = [u.strip().lower() for u in m.get("uses", "").split(",") if u.strip()]
+    if len(set(uses)) != len(uses):
+        err("a part is listed twice in uses")
+    for u in uses:
+        if u not in KNOWN_USES:
+            err(f"unknown part in uses: {u} (known: {', '.join(sorted(KNOWN_USES))})")
+    if uses and api.isdigit() and int(api) < 2:
+        err("uses needs api = 2 or later")
     entry = m.get("entry") or "main.lua"
 
     files, total = [], 0
@@ -138,6 +155,7 @@ def build_entry(app_dir, errors):
         "icon": m.get("icon", ""),
         "entry": entry,
         "net": net,
+        "uses": uses,
         "size": total,
         "files": files,
         "_version": version,

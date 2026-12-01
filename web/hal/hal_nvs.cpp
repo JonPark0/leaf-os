@@ -21,6 +21,9 @@ EM_JS(char*, js_nvs_get, (const char* key), {
 EM_JS(void, js_nvs_set, (const char* key, const char* value), {
     try { localStorage.setItem(UTF8ToString(key), UTF8ToString(value)); } catch (e) {}
 });
+EM_JS(void, js_nvs_erase, (const char* key), {
+    try { localStorage.removeItem(UTF8ToString(key)); } catch (e) {}
+});
 
 namespace {
 std::string s_ns;
@@ -66,6 +69,8 @@ void putStr(const char* key, const std::string& value)
 {
     js_nvs_set(fullKey(key).c_str(), ("s:" + value).c_str());
 }
+
+void erase(const char* key) { js_nvs_erase(fullKey(key).c_str()); }
 
 void commit() {}   // localStorage writes through
 

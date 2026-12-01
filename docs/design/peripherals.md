@@ -1,7 +1,7 @@
 # RGB LED, buzzer, microphone and IMU
 
-Status: stage 1 built (HAL, drivers, browser versions, test page), 2026-11-30.
-Stage 2 (Lua) next.
+Status: stages 1 (HAL, drivers, browser versions, test page) and 2 (Lua API
+level 2) built, 2026-11-30. The reference is `docs/APP_KIT.md`.
 
 ## Goal
 
@@ -85,19 +85,32 @@ void sleep();
 
 | Binding | Returns |
 |---|---|
-| `led.set(r, g, b)`, `led.off()` | — |
-| `buzzer.tone(hz, ms)` | — |
+| `led.set(r, g, b)`, `led.off()` | `true` |
+| `buzzer.tone(hz [, ms])`, `buzzer.stop()` | `true` |
 | `imu.read()` | `ax, ay, az, gx, gy, gz` |
 | `mic.level()` | 0..1000 (the mic runs while the app is in front and has called it in the last second) |
+| `sys.ms()` | milliseconds since boot, to pace readings (added in building it: a tick is not a fixed time) |
+
+A refusal is `nil` and `"permission"`, `"denied"`, `"asking"` or
+`"unavailable"`.
 
 - An app lists what it uses in `app.txt`: `uses = led, buzzer, imu, mic`
   (like `net`). A binding the manifest does not list returns `nil, "permission"`.
 - The microphone also needs the user's yes, once per app, on the device: the
-  first `mic.level()` opens "<앱>이(가) 마이크를 사용하려고 합니다 · 허용 · 거부";
-  the answer is kept, and 설정 → 권한 (milestone 2) can change it.
+  first `mic.level()` opens a page with the app's name on a line of its own,
+  "이 앱이 마이크를 사용하려고 합니다" and 거부 / 허용, which take a tap only once
+  the page has reached the panel. The answer is kept in NVS, under a hash of
+  the app id with the id itself in the value. Back from the prompt is a no
+  until the app is opened again. Deleting the app in the store forgets the
+  answer; 설정 → 권한 (milestone 2) will change it.
+- The parts answer only while the app is in front (from `on_show` to
+  `on_hide`), so a finalizer or `on_hide` cannot turn one on after the host
+  has turned it off, nor open the prompt over the next screen.
 - The catalog shows `uses` before install, as it shows `net`.
-- When the app leaves the front, the host turns its LED off, stops its tone
-  and stops the microphone.
+- When the app leaves the front, the host turns its LED off, stops its tone,
+  stops the microphone and puts the IMU to sleep; the microphone and the IMU
+  also stop a second after the app last read them.
+- Samples: `apps/level` (imu, led, buzzer) and `apps/sound` (mic).
 
 ## 4. In the emulator
 

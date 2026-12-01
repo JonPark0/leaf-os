@@ -5,6 +5,7 @@
 #include <esp_log.h>
 
 #include "hal_nvs.h"
+#include "permission_key.h"
 
 namespace core {
 namespace {
@@ -52,6 +53,24 @@ bool Settings::init()
 }
 
 void Settings::putInt(const char* k, int32_t v) { hal::nvs::putInt(k, v); }
+
+// Stored as "1:<id>" (allowed) or "0:<id>" (denied).
+Settings::Answer Settings::micPermission(const std::string& app_id) const
+{
+    std::string v;
+    if (!ready_ || !hal::nvs::getStr(core::permissionKey("mic", app_id).c_str(), &v)) return kNotAsked;
+    if (v.size() < 2 || v[1] != ':' || v.compare(2, std::string::npos, app_id) != 0) return kNotAsked;
+    return v[0] == '1' ? kAllowed : v[0] == '0' ? kDenied : kNotAsked;
+}
+
+void Settings::setMicPermission(const std::string& app_id, Answer a)
+{
+    if (!ready_) return;
+    const std::string key = core::permissionKey("mic", app_id);
+    if (a == kNotAsked) hal::nvs::erase(key.c_str());
+    else                putStr(key.c_str(), std::string(a == kAllowed ? "1:" : "0:") + app_id);
+    commit();
+}
 void Settings::putStr(const char* k, const std::string& v) { hal::nvs::putStr(k, v); }
 void Settings::commit() { hal::nvs::commit(); }
 

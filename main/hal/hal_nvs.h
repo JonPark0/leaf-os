@@ -19,6 +19,7 @@ bool getStr(const char* key, std::string* out);
 // Staged until commit().
 void putInt(const char* key, int32_t value);
 void putStr(const char* key, const std::string& value);
+void erase(const char* key);   // no-op when the key is absent
 void commit();
 
 }  // namespace hal::nvs

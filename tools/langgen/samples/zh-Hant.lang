@@ -141,6 +141,15 @@ STORE_SIZE = 大小: %u KB
 STORE_NET = 存取網路:
 STORE_NET_NONE = 不存取網路
 STORE_NET_NEW = (新增)
+STORE_USES = 使用裝置:
+USE_LED = 狀態指示燈
+USE_BUZZER = 蜂鳴器
+USE_IMU = 動作感測器
+USE_MIC = 麥克風
+MIC_ASK = 此應用程式想要使用麥克風。
+MIC_ASK_NOTE = 你的選擇會被記住；刪除應用程式後會再次詢問。
+MIC_ALLOW = 允許
+MIC_DENY = 拒絕
 
 # firmware update
 SET_UPDATE = 韌體更新

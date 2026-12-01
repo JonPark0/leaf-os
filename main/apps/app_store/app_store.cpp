@@ -9,6 +9,7 @@
 #include "hal_sys.h"
 #include "hal_wifi.h"
 #include "i18n.h"
+#include "settings.h"
 #include "lua/lua_bindings.h"
 #include "lua/lua_registry.h"
 
@@ -33,6 +34,15 @@ std::string summary(const appstore::AppManifest& m)
     return (lang() == En && !m.summary_en.empty()) ? m.summary_en : m.summary;
 }
 
+// What a `uses` entry is called on screen.
+const char* useName(const std::string& u)
+{
+    if (u == "led")    return tr(USE_LED);
+    if (u == "buzzer") return tr(USE_BUZZER);
+    if (u == "imu")    return tr(USE_IMU);
+    if (u == "mic")    return tr(USE_MIC);
+    return u.c_str();
+}
 
 }  // namespace
 
@@ -217,6 +227,19 @@ void StoreDetailApp::refresh()
             lines.push_back("  " + h + (is_new ? std::string(" ") + tr(STORE_NET_NEW) : ""));
         }
     }
+    // Device parts (API level 2), only when it names any; a name this
+    // firmware does not know shows as written.
+    if (!m.uses.empty()) {
+        lines.emplace_back(tr(STORE_USES));
+        const std::vector<std::string> added =
+            has_entry_ && local ? appstore::newUses(entry_, local) : std::vector<std::string>{};
+        for (const std::string& u : m.uses) {
+            bool is_new = false;
+            for (const std::string& a : added) is_new |= a == u;
+            lines.push_back("  " + std::string(useName(u)) +
+                            (is_new ? std::string(" ") + tr(STORE_NET_NEW) : ""));
+        }
+    }
     body_.setLines(std::move(lines));
 
     const auto st = has_entry_ ? appstore::status(entry_, local, kLuaApiLevel)
@@ -252,6 +275,9 @@ void StoreDetailApp::tapDelete()
     }
     delete_armed_us_ = 0;
     if (appstore::removeApp(local_.id)) {
+        // A later app with the same id must ask again. (The answer belongs to
+        // the id: an app removed some other way keeps it.)
+        core::Settings::instance().setMicPermission(local_.id, core::Settings::kNotAsked);
         installed_ = false;
         local_ = {};
         hint_.setText(tr(STORE_DELETE_OK));

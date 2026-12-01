@@ -16,6 +16,7 @@
 #include "framebuffer.h"
 #include "hal_http.h"
 #include "hal_power.h"
+#include "hal_sys.h"
 #include "hal_wifi.h"
 #include "i18n.h"
 #include "iconset.h"
@@ -106,6 +107,8 @@ int g_icon(lua_State* L)
 // ---- sys -------------------------------------------------------------------
 
 int sys_now(lua_State* L)     { lua_pushinteger(L, static_cast<lua_Integer>(::time(nullptr))); return 1; }
+// Milliseconds since boot (level 2): for pacing, since a tick is not a fixed time.
+int sys_ms(lua_State* L)      { lua_pushinteger(L, static_cast<lua_Integer>(hal::sys::nowUs() / 1000)); return 1; }
 int sys_battery(lua_State* L) { lua_pushinteger(L, hal::power::batteryPercent()); return 1; }
 int sys_wifi(lua_State* L)    { lua_pushboolean(L, hal::wifi::connected()); return 1; }
 int sys_lang(lua_State* L)    { lua_pushstring(L, core::i18n::lang() == core::i18n::En ? "en" : "ko"); return 1; }
@@ -322,6 +325,81 @@ void timeout_hook(lua_State* L, lua_Debug*)
     if (a && a->timedOut()) luaL_error(L, "script timeout");
 }
 
+// ---- led / buzzer / imu / mic (API level 2) ------------------------------
+// Each needs its part in app.txt `uses`. A refusal returns nil and the reason:
+// "permission" (not in `uses`), "denied" (the user said no to the microphone),
+// "asking" (the microphone prompt is opening), "unavailable" (no such sensor).
+
+int access_err(lua_State* L, LuaApp::Access a)
+{
+    const char* why = a == LuaApp::Access::NoPermission ? "permission"
+                    : a == LuaApp::Access::Denied       ? "denied"
+                    : a == LuaApp::Access::Asking       ? "asking"
+                                                        : "unavailable";
+    lua_pushnil(L);
+    lua_pushstring(L, why);
+    return 2;
+}
+
+// A result with nothing to return: true, or nil and the reason.
+int done(lua_State* L, LuaApp::Access a)
+{
+    if (a != LuaApp::Access::Ok) return access_err(L, a);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+int int_arg(lua_State* L, int idx, int lo, int hi)
+{
+    const lua_Number v = luaL_checknumber(L, idx);
+    if (!(v >= lo)) return lo;   // also NaN
+    if (v > hi) return hi;
+    return static_cast<int>(v + 0.5);
+}
+
+LuaApp* app_or_err(lua_State* L)
+{
+    LuaApp* a = LuaApp::active();
+    if (!a) luaL_error(L, "no app");
+    return a;
+}
+
+int led_set(lua_State* L)
+{
+    const int r = int_arg(L, 1, 0, 255), g = int_arg(L, 2, 0, 255), b = int_arg(L, 3, 0, 255);
+    return done(L, app_or_err(L)->ledSet(r, g, b));
+}
+int led_off(lua_State* L) { return done(L, app_or_err(L)->ledOff()); }
+
+int buzzer_tone(lua_State* L)
+{
+    // 0 is silence; otherwise 100 Hz to 20 kHz (the LEDC timer cannot go
+    // much below 80 Hz at its 10-bit duty).
+    int hz = int_arg(L, 1, 0, 20000);
+    if (hz > 0 && hz < 100) hz = 100;
+    const int ms = lua_isnoneornil(L, 2) ? 200 : int_arg(L, 2, 1, 5000);
+    return done(L, app_or_err(L)->tone(hz, ms));
+}
+int buzzer_stop(lua_State* L) { return done(L, app_or_err(L)->toneStop()); }
+
+int imu_read(lua_State* L)
+{
+    hal::imu::Sample s{};
+    const LuaApp::Access a = app_or_err(L)->imuRead(s);
+    if (a != LuaApp::Access::Ok) return access_err(L, a);
+    for (float v : {s.ax, s.ay, s.az, s.gx, s.gy, s.gz}) lua_pushnumber(L, v);
+    return 6;
+}
+
+int mic_level(lua_State* L)
+{
+    int level = 0;
+    const LuaApp::Access a = app_or_err(L)->micLevel(level);
+    if (a != LuaApp::Access::Ok) return access_err(L, a);
+    lua_pushinteger(L, level);
+    return 1;
+}
+
 // ---- table registration ----------------------------------------------
 
 void reg(lua_State* L, const char* tbl, const luaL_Reg* fns)
@@ -336,11 +414,15 @@ const luaL_Reg kG[] = {
     {"text", g_text}, {"textw", g_textw}, {"line_h", g_line_h}, {"icon", g_icon},
     {nullptr, nullptr}};
 const luaL_Reg kSys[] = {
-    {"now", sys_now}, {"clock", sys_clock}, {"battery", sys_battery},
+    {"now", sys_now}, {"ms", sys_ms}, {"clock", sys_clock}, {"battery", sys_battery},
     {"wifi", sys_wifi}, {"lang", sys_lang}, {"log", sys_log}, {nullptr, nullptr}};
 const luaL_Reg kStore[] = {{"get", store_get}, {"set", store_set}, {nullptr, nullptr}};
 const luaL_Reg kHttp[] = {{"get", http_get}, {nullptr, nullptr}};
 const luaL_Reg kJson[] = {{"decode", json_decode}, {nullptr, nullptr}};
+const luaL_Reg kLed[] = {{"set", led_set}, {"off", led_off}, {nullptr, nullptr}};
+const luaL_Reg kBuzzer[] = {{"tone", buzzer_tone}, {"stop", buzzer_stop}, {nullptr, nullptr}};
+const luaL_Reg kImu[] = {{"read", imu_read}, {nullptr, nullptr}};
+const luaL_Reg kMic[] = {{"level", mic_level}, {nullptr, nullptr}};
 
 }  // namespace
 
@@ -369,6 +451,10 @@ void luaapp_open(lua_State* L)
     reg(L, "store", kStore);
     reg(L, "http", kHttp);
     reg(L, "json", kJson);
+    reg(L, "led", kLed);
+    reg(L, "buzzer", kBuzzer);
+    reg(L, "imu", kImu);
+    reg(L, "mic", kMic);
 
     // `print` -> sys.log
     lua_pushcfunction(L, sys_log);

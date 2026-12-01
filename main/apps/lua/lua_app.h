@@ -10,10 +10,18 @@
  * Any callback returning a truthy value asks the host to repaint.
  *
  * The Lua state gets base/table/string/math/utf8/coroutine plus the host
- * libraries g / sys / store / http / json (see lua_bindings). io / os / package
- * / debug and dofile/loadfile/load are removed — the SD app is sandboxed.
- * http.get only reaches the hosts listed in the manifest's `net`, and an app
- * whose `api` is above kLuaApiLevel is not run.
+ * libraries g / sys / store / http / json / led / buzzer / imu / mic (see
+ * lua_bindings). io / os / package / debug and dofile/loadfile/load are
+ * removed — the SD app is sandboxed. http.get only reaches the hosts listed in
+ * the manifest's `net`, the device parts only those in its `uses` (the
+ * microphone also needs the user's yes, asked once), and an app whose `api` is
+ * above kLuaApiLevel is not run.
+ *
+ * The device parts answer only while the app is in front: not from on_hide, a
+ * finalizer run when the state closes, or after the app asked to leave (Back,
+ * the card going). Whatever it turned on — its LED colour, a tone, the
+ * microphone, the IMU — the host turns off when it leaves the front; the
+ * microphone and the IMU also stop once the app has not read them for kIdleUs.
  */
 #pragma once
 
@@ -23,6 +31,7 @@
 
 #include "app.h"
 #include "app_common.h"
+#include "hal_imu.h"
 #include "iconset.h"
 #include "manifest.h"
 #include "widget.h"
@@ -59,6 +68,19 @@ public:
     void  armDeadline();              // reset the per-callback watchdog
     void  showBusy();                 // corner "loading…" hint before a blocking call
 
+    // --- device parts (API level 2), for lua_bindings ------------------------
+    // What a call came to: done, or why not (the Lua side returns nil and the
+    // reason as a string).
+    enum class Access { Ok, NoPermission, Denied, Asking, Unavailable };
+    Access ledSet(uint8_t r, uint8_t g, uint8_t b);
+    Access ledOff();
+    Access tone(int hz, int ms);
+    Access toneStop();
+    Access imuRead(hal::imu::Sample& out);
+    Access micLevel(int& out);
+    static constexpr int64_t kIdleUs = 1'000'000;
+    static constexpr int kMicWarmMs = 60;
+
 private:
     class LuaView : public ui::Widget {
     public:
@@ -70,6 +92,11 @@ private:
     };
 
     void paint(core::Framebuffer& fb);
+    std::string displayName() const;   // name / name_en for the UI language
+    void leave();            // stop answering, then pop (Back, the card going)
+    bool dirGone() const;    // the app's folder is no longer on the card
+    void releaseDevices();   // everything off: the app left the front
+    void idleDevices();      // the mic / IMU off when not read for kIdleUs
     bool touch(int x, int y, ui::TouchPhase phase);
     bool callCb(const char* name, int nargs, int nres = 0);  // pcall global; true => repaint
     void fail(const std::string& where);
@@ -89,6 +116,18 @@ private:
     core::Framebuffer* cur_fb_ = nullptr;   // set only for the duration of paint()
     int64_t deadline_us_ = 0;
     bool    busy_shown_ = false;            // one loading hint per callback
+
+    bool    front_ = false;                 // in front and not leaving: devices answer
+    uint32_t prompt_serial_ = 0;            // MicPromptApp::shownCount() when it asked
+
+    // What this app turned on, so the host turns off only that.
+    bool    led_on_ = false;
+    bool    tone_on_ = false;
+    bool    mic_on_ = false;
+    bool    imu_on_ = false;
+    int64_t mic_last_us_ = 0;
+    int64_t imu_last_us_ = 0;
+    bool    mic_prompted_ = false;          // asked this run; no answer means no
 };
 
 }  // namespace apps
