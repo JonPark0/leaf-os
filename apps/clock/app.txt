@@ -1,0 +1,10 @@
+name       = 시계
+name_en    = Clock
+summary    = 큰 숫자 시계와 날짜·요일 (탭하여 12/24시간 전환)
+summary_en = Large clock with the date and weekday (tap for 12/24 h)
+author     = JonPark0
+version    = 1.0.0
+api        = 1
+icon       = clock
+entry      = main.lua
+order      = 10
