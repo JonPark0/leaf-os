@@ -120,6 +120,9 @@ jobs:
   deploy:
     name: Deploy
     needs: build
+    # Without this, a failed emulator or sd-extras job skips the deploy too,
+    # since a job runs by default only when every job before it succeeded.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       pages: write
