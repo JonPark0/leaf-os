@@ -37,6 +37,22 @@ by `tools/fontgen`; the converted artifacts remain under the OFL.
 |---|---|---|
 | Dazzle Line Icons | CC Attribution (per SVGRepo) | https://www.svgrepo.com — SVG sources in `icons/Dazzle Line Icons/`, packed to `.m5i` by `tools/icongen` |
 
+## Browser emulator (`web/`)
+
+Not part of the firmware image; used only by the browser build published at
+`/emulator/` (see `docs/design/web-emulator.md`).
+
+| Component | Version | License | Notes |
+|---|---|---|---|
+| cJSON | 1.7.18 | MIT | downloaded at build time, checked by SHA-256 |
+| miniz (`miniz_tinfl.c`) | 3.0.2 | MIT | stands in for the ESP32-S3 ROM inflate; downloaded at build time, checked by SHA-256 |
+| Emscripten runtime, musl, libc++ | 4.0.10 | MIT / NCSA, MIT, Apache-2.0 WITH LLVM-exception | linked into `leaf-os.js` / `leaf-os.wasm` |
+| Exo 2 | variable | SIL Open Font License 1.1 | The Exo 2 Project Authors — `web/shell/fonts/OFL-Exo2.txt` |
+| Pretendard | 300, 400 | SIL Open Font License 1.1 | Kil Hyung-jin — `web/shell/fonts/OFL-Pretendard.txt` |
+| JetBrains Mono | 300–400 | SIL Open Font License 1.1 | The JetBrains Mono Project Authors — `web/shell/fonts/OFL-JetBrainsMono.txt` |
+
+The page's look follows the maintainer's Palnarium Tools design system.
+
 ## First-party
 
 Everything under `main/`, `components/ssd1677_otp/`, `apps/`, `tools/`, and

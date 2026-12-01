@@ -12,11 +12,11 @@
 #include <sys/time.h>
 
 #include <esp_log.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 
 #include "app_home/app_home.h"
 #include "app_quick/app_quick.h"
+#include "assets.h"
+#include "boot.h"
 #include "font.h"
 #include "font_scan.h"
 #include "i18n.h"
@@ -29,17 +29,13 @@
 #include "hal_power.h"
 #include "hal_rtc.h"
 #include "hal_storage.h"
+#include "hal_sys.h"
 #include "hal_touch.h"
 #include "hal_wifi.h"
 #include "kernel.h"
 #include "settings.h"
 #include "ssd1677.h"
 #include "widgets/list_view.h"
-
-extern "C" const uint8_t font_ui_start[] asm("_binary_font_ui_m5f_start");
-extern "C" const uint8_t font_ui_end[]   asm("_binary_font_ui_m5f_end");
-extern "C" const uint8_t icons_start[]      asm("_binary_icons_m5i_start");
-extern "C" const uint8_t icons_end[]        asm("_binary_icons_m5i_end");
 
 namespace {
 constexpr char TAG[] = "main";
@@ -50,7 +46,7 @@ gfx::IconSet g_ui_icons;
 [[noreturn]] void die(const char* why)
 {
     ESP_LOGE(TAG, "%s", why);
-    for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
+    for (;;) hal::sys::delayMs(1000);
 }
 
 // Resolve the system (UI) font. `script` is "ko" for the built-in Korean/Latin
@@ -102,16 +98,16 @@ void provisionWifiFromSd()
 }
 }  // namespace
 
-extern "C" void app_main()
+void leafBoot()
 {
     ESP_LOGI(TAG, "LEAF OS booting");
 
-    if (!g_ui_font.load(font_ui_start,
-                        static_cast<size_t>(font_ui_end - font_ui_start))) {
+    const assets::Blob font = assets::uiFont();
+    if (!g_ui_font.load(font.data, font.size)) {
         die("embedded UI font failed to load");
     }
-    if (g_ui_icons.load(icons_start,
-                        static_cast<size_t>(icons_end - icons_start))) {
+    const assets::Blob icons = assets::uiIcons();
+    if (g_ui_icons.load(icons.data, icons.size)) {
         gfx::setUiIcons(&g_ui_icons);
         ESP_LOGI(TAG, "icons: %d @ %dpx", g_ui_icons.count(), g_ui_icons.cellPx());
     } else {
@@ -187,10 +183,12 @@ extern "C" void app_main()
     kernel.setRootApp(&home);
 
     // Pull-down from the status bar opens quick settings, unless it is already up.
-    kernel.onPullDown([&kernel] {
-        const apps::App* top = kernel.topApp();
+    // (No capture: leafBoot() returns before the first pull-down.)
+    kernel.onPullDown([] {
+        auto& k = core::Kernel::instance();
+        const apps::App* top = k.topApp();
         if (top && std::strcmp(top->meta().id, apps::QuickSettingsApp::kId) == 0) return;
-        kernel.pushApp(new apps::QuickSettingsApp());
+        k.pushApp(new apps::QuickSettingsApp());
     });
 
     // A freshly updated image is on probation until it has run this long; a
@@ -198,5 +196,10 @@ extern "C" void app_main()
     hal::ota::confirmAfter(10000);
 
     ESP_LOGI(TAG, "home ready");
-    kernel.run();  // never returns
+}
+
+extern "C" void app_main()
+{
+    leafBoot();
+    core::Kernel::instance().run();  // never returns
 }

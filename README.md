@@ -58,6 +58,24 @@ that fails to start rolls back to the previous one. Devices on v0.2.0 or
 older need the v0.3.0 `-update.zip` once, since it carries the new bootloader.
 See `docs/design/ota-update.md`.
 
+## Browser emulator
+
+The firmware's own sources also build for the browser: everything except
+`main/hal/` and the panel driver, which `web/` replaces. Try it at
+https://jonpark0.github.io/leaf-os/emulator/ (rebuilt from `main`). Tap the
+screen; `A` and `B` beside it are the side keys. Books added with `Add Books`
+(or dropped on the page) and the firmware's settings are kept in the browser.
+
+```bash
+emcmake cmake -S web -B build/web
+cmake --build build/web
+python3 -m http.server -d build/web/site 8000
+```
+
+Needs Emscripten (CI uses the `emscripten/emsdk:4.0.10` image). See
+`docs/design/web-emulator.md` for what is simulated and what differs from
+the device.
+
 ## Status — Phase 1 (display foundation)
 
 | Step | Item | State |

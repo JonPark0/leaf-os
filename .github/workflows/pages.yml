@@ -1,13 +1,18 @@
 name: Pages
 
-# The site holds the app catalog (catalog/v1/) and the firmware update feed
-# (firmware/v1/). A deploy replaces the whole site, so every run builds both.
+# The site holds the app catalog (catalog/v1/), the firmware update feed
+# (firmware/v1/) and the firmware running in the browser (emulator/). A deploy
+# replaces the whole site, so every run builds all three.
 
 on:
   push:
     branches: [main]
     paths:
       - "apps/**"
+      - "main/**"
+      - "components/**"
+      - "web/**"
+      - "examples/**"
       - "tools/apps/**"
       - "tools/release/build_feed.py"
       - ".github/workflows/pages.yml"
@@ -23,8 +28,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  emulator:
+    name: Emulator
+    runs-on: ubuntu-24.04
+    container: emscripten/emsdk:4.0.10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # tags give the page its version
+
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          emcmake cmake -S web -B build/web
+          cmake --build build/web --parallel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator
+          path: build/web/site
+          if-no-files-found: error
+
   build:
     name: Build
+    needs: emulator
+    # The catalog and the update feed must go out even if the emulator does
+    # not build; that deploy then has no /emulator/ until the next one.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +74,12 @@ jobs:
           fi
           gh release download "$tag" --pattern '*-update.zip' --dir dl
           python3 tools/release/build_feed.py --tag "$tag" --zip "dl/leaf-os-${tag}-update.zip"             --notes "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" --out site
+
+      - uses: actions/download-artifact@v4
+        if: needs.emulator.result == 'success'
+        with:
+          name: emulator
+          path: site/emulator
 
       - uses: actions/upload-pages-artifact@v3
         with:
