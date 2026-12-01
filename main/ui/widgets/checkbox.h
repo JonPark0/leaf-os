@@ -25,7 +25,6 @@ public:
 private:
     const gfx::Font* font_;
     bool checked_ = false;
-    bool pressed_ = false;
     std::function<void(bool)> on_toggle_;
 };
 

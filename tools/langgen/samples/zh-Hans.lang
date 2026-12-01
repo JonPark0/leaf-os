@@ -102,6 +102,7 @@ WIFI_ENABLE = 启用 Wi-Fi
 WIFI_DISABLED = Wi-Fi 已关闭
 SET_WIFI_OFF = 关闭
 LUA_LOADING = 加载中…
+LUA_NEEDS_FIRMWARE = 此应用需要 Lua API %d。\n请更新固件。(当前 %d)
 PWR_NO_OFF = USB 连接时无法关机。
 READER_IMG = ［图片］
 SET_SYSINFO = 系统状态

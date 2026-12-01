@@ -102,6 +102,7 @@ WIFI_ENABLE = Wi-Fiを使う
 WIFI_DISABLED = Wi-Fiオフ
 SET_WIFI_OFF = オフ
 LUA_LOADING = 読み込み中…
+LUA_NEEDS_FIRMWARE = このアプリには Lua API %d が必要です。\nファームウェアを更新してください。(現在 %d)
 PWR_NO_OFF = USB接続中は電源を切れません。
 READER_IMG = ［画像］
 SET_SYSINFO = システム状態
