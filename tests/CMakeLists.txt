@@ -110,3 +110,18 @@ else()
 endif()
 
 add_test(NAME ui COMMAND test_ui)
+
+# hal/sensor_math.h: the microphone level and the BMI270 decoding (header-only).
+add_executable(test_sensor
+    test_main.cpp
+    test_sensor.cpp)
+target_include_directories(test_sensor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../main/hal
+                           ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(MSVC)
+    target_compile_options(test_sensor PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(test_sensor PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME sensor COMMAND test_sensor)

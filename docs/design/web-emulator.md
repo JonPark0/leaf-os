@@ -45,7 +45,11 @@ The firmware side needed one refactor: the boot sequence moved out of
 | Wi-Fi | a simulated station on the browser's own connection; a scan lists three fixed open networks, so the emulator never asks for (and never stores) a Wi-Fi password |
 | HTTP | `fetch()`: the catalog and update feed are on the same site; a Lua app's API must allow CORS |
 | RTC | the browser's local clock (설정 → 시간 offsets it for the session) |
-| power | the front-light is a glow drawn by the page; battery fixed at 76 %; 전원 끄기 leaves the last image, as e-paper does |
+| power | the front-light is a glow drawn by the page; the battery voltage is the page's `Battery` slider (`leaf_battery_set`, 3.99 V until it is moved), with the device's percentage curve; 전원 끄기 leaves the last image, as e-paper does |
+| LED | the page draws the status LED beside the screen in the colour set (each channel on or off, as on the device) |
+| buzzer | a square wave through Web Audio while `Sound` is on; `busy()` keeps the device's timing either way |
+| microphone | `getUserMedia` (the browser asks first), mono, resampled to the requested rate; the level is computed from those samples as on the device |
+| IMU | the `Motion` pane, or a phone's own motion: the page sends readings in the screen's axes with `leaf_imu_set`; before the first, the device lies flat |
 | OTA | the update screen reads the feed and compares versions; installing stops with "업데이트하지 못했습니다: task", because the updater runs on a task of its own and the browser has none |
 | tasks | none: the loop yields to the page each 16 ms tick (Asyncify), so blocking calls such as `http.get` block as on the device. Before a request the pending screen changes are flushed, as the device's render task would show them while the UI task waits |
 
@@ -69,7 +73,13 @@ its own language.
   files the firmware writes (reading positions, app state, installed apps)
   show up.
 - Console pane: the firmware's log lines (its serial output), `Copy`,
-  `Clear`, `Hide`; splitters between the panes. When the window is too
+  `Clear`, `Hide`; splitters between the panes.
+- Motion pane: a tilt pad (drag the dot, or the arrow keys), `Flat`,
+  `Upright`, `Shake`, `Use Device Motion` on a phone, the six readings, and
+  the `Battery` slider with `Full` · `Low` · `Empty`.
+- The device frame shows the status LED beside the screen and a microphone
+  word with its level while the firmware listens; `Sound` in the toolbar
+  (and in Settings) plays the buzzer through the computer. When the window is too
   narrow for the side panes (768 px and below, or measured), they sit behind
   a `Device · Files · Console` word tab bar.
 - Settings: theme, the full-refresh flash, `Reset Layout`, `Fonts and
@@ -123,7 +133,8 @@ What does not:
 - Fonts on the SD card are not in the seed: until a group from Fonts and
   Languages is installed, Japanese and Chinese text shows blank, as on a
   device with no SD fonts.
-- The scan list, signal strength and battery are fixed values.
+- The scan list and signal strength are fixed values; the battery is what
+  the page sets, and it never charges or drains.
 - A Lua app whose API does not allow cross-origin requests fails with
   "offline"-like errors in the browser only.
 - The C library clock is the browser's real UTC clock (`sys.now()` in Lua);

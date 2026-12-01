@@ -197,6 +197,16 @@ enum Lang { Ko = 0, En = 1 };
     X(QS_WIFI,            "Wi-Fi",              "Wi-Fi")                         \
     X(QS_CLEAR_SCREEN,    "화면 지우기",        "Clear screen")                  \
     X(QS_STATUS_FMT,      "배터리 %s · %s",     "Battery %s · %s")               \
+    /* hardware check (시스템 상태) */                                          \
+    X(SYS_HWTEST,         "하드웨어 점검",       "Hardware check")               \
+    X(HW_LED,             "LED",                 "LED")                          \
+    X(HW_RED,             "빨강",                "Red")                          \
+    X(HW_GREEN,           "초록",                "Green")                        \
+    X(HW_BLUE,            "파랑",                "Blue")                         \
+    X(HW_LED_OFF,         "끄기",                "Off")                          \
+    X(HW_BUZZER,          "부저",                "Buzzer")                       \
+    X(HW_MIC,             "마이크",              "Microphone")                   \
+    X(HW_IMU,             "가속도 m/s² · 자이로 °/s", "Accelerometer m/s² · gyro °/s") \
     /* language page */                                                         \
     X(LANG_TITLE,         "언어 / Language",     "Language")                     \
     X(LANG_KOREAN,        "한국어",              "한국어")                       \

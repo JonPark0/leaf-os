@@ -35,6 +35,7 @@ idf_component_register(
         "apps/app_language"
         "apps/app_power"
         "apps/app_sysinfo"
+        "apps/app_hwtest"
         "apps/lua"
         "apps/app_store"
         "apps/app_update"
@@ -55,6 +56,8 @@ idf_component_register(
         ssd1677_otp
         driver
         esp_driver_i2c
+        esp_driver_i2s
+        esp_driver_ledc
         esp_driver_sdmmc
         sdmmc
         fatfs

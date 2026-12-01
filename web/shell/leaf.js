@@ -55,6 +55,20 @@
   const UPLOAD_MAX = 64 * 1024 ** 2;
   const EXTRAS_DIR = 'sd-extras/';
   const LS_HIDDEN = 'leafos.web.hidden';
+  const LS_SOUND = 'leafos.web.sound';
+  const LS_BATTERY = 'leafos.page.battery';
+  const MOTION_MIN = 300;            // the tilt pad and its numbers
+  const TONE_GAIN = 0.06;            // the buzzer, quiet
+  const MIC_LEVEL_MS = 50;           // level(): over this much of the newest audio
+  const MIC_FLOOR_DB = -70;          // the firmware's meter: -70 dBFS is 0 ...
+  const MIC_TOP_DB = -10;            // ... and -10 dBFS is 1000
+  const IMU_TICK_MS = 50;            // motion updates while a shake or a turn rate runs
+  const SHAKE_MS = 600;
+  const SHAKE_ACCEL = 15;            // m/s², on x and y
+  const SHAKE_GYRO = 400;            // deg/s
+  const BATTERY_MIN = 3300;          // mV: the firmware's 0 %
+  const BATTERY_MAX = 4200;          // mV: 100 %
+  const BATTERY_DEFAULT = 3990;
 
   const KEYMAP = { ArrowUp: 0, PageUp: 0, ArrowDown: 1, PageDown: 1 };  // 0 = A, 1 = B
 
@@ -66,8 +80,8 @@
     groupBooks: $('group-books'), groupApp: $('group-app'), groupCard: $('group-card'), toolbarEnd: $('toolbar-end'),
     addBooks: $('add-books'), savePng: $('save-png'), openSettings: $('open-settings'),
     openAbout: $('open-about'), github: $('github'), status: $('storage-status'), sep: $('toolbar-sep'),
-    toolbarEject: $('toolbar-eject'), booksInput: $('books-input'),
-    tabbar: $('tabbar'), tabs: [$('tab-device'), $('tab-files'), $('tab-console')],
+    toolbarEject: $('toolbar-eject'), sound: $('sound'), booksInput: $('books-input'),
+    tabbar: $('tabbar'), tabs: [$('tab-device'), $('tab-files'), $('tab-console'), $('tab-motion')],
     panes: $('panes'), deviceHead: $('device-head'), deviceBody: $('device-body'),
     version: $('version'), keysWord: $('keys-word'), keytip: $('keys'),
     stage: $('stage'), unit: $('unit'), screen: $('screen'), canvas: $('panel'),
@@ -89,6 +103,14 @@
     console: $('console'), consoleEmpty: $('console-empty'), logCount: $('log-count'),
     logCopy: $('log-copy'), logClear: $('log-clear'), consoleHide: $('console-hide'),
     stripConsole: $('strip-console'), consoleShow: $('console-show'), consoleNote: $('console-note'),
+    splitMotion: $('split-motion'), motionPane: $('pane-motion'), motionHead: $('motion-head'),
+    motionFlat: $('motion-flat'), motionUpright: $('motion-upright'), motionShake: $('motion-shake'),
+    motionDevice: $('motion-device'), motionMore: $('motion-more'), motionMenu: $('motion-menu'),
+    motionHide: $('motion-hide'), stripMotion: $('strip-motion'), motionShow: $('motion-show'),
+    pad: $('pad'), padDot: $('pad-dot'), motionAcc: $('motion-acc'), motionGyro: $('motion-gyro'),
+    motionHint: $('motion-hint'), batteryRange: $('battery-range'), batteryRead: $('battery-read'),
+    batteryWords: Array.from(document.querySelectorAll('.lo-battery-words .pt-link')),
+    led: $('led'), mic: $('mic'), micWord: $('mic-word'), micLevel: $('mic-level'), soundHint: $('sound-hint'),
     veil: $('veil'), settings: $('settings'), about: $('about'), extras: $('extras'),
     extrasStatus: $('extras-status'), extrasList: $('extras-list'), settingsExtras: $('settings-extras'),
     flashHint: $('flash-hint'), resetLayout: $('reset-layout'), storageWhat: $('storage-what'),
@@ -256,7 +278,7 @@
   // (Settings and About replace it with their own).
   el.moreBody.addEventListener('click', e => {
     const w = e.target.closest('button, a');
-    if (w && w !== el.openSettings && w !== el.openAbout && w !== el.toolbarEject && sheet === el.moreSheet) closeSheet();
+    if (w && w !== el.openSettings && w !== el.openAbout && w !== el.toolbarEject && w !== el.sound && sheet === el.moreSheet) closeSheet();
   });
 
   // ---- toolbar: More --------------------------------------------------------------
@@ -266,7 +288,7 @@
   // working. Each remembers its place with a marker and goes back once there
   // is room. Measured, not a breakpoint.
 
-  const overflow = [el.toolbarEject, el.github, el.openAbout, el.openSettings, el.status, el.savePng].map(node => {
+  const overflow = [el.toolbarEject, el.github, el.openAbout, el.sound, el.openSettings, el.status, el.savePng].map(node => {
     const mark = document.createComment('');
     node.before(mark);
     return { node, mark, out: false };
@@ -308,40 +330,65 @@
   }
   const queueToolbar = rafOnce(fitToolbar);
 
-  // ---- panes: Device | Files | Console, splitters, Hide, the narrow tab bar -------------
+  // ---- panes: Device | Files | Console | Motion, splitters, Hide, the tab bar ------------
   //
-  // Side by side on a wide window: Files and Console have widths (px; null is
-  // the default) and each can fold to a strip; the Device pane takes the rest
-  // and keeps DEVICE_MIN. At 768px and below, or wherever the side panes
-  // cannot have their narrowest beside it, one pane shows at a time behind
+  // Side by side on a wide window: each side pane has a width (px; null is
+  // its default) and can fold to a strip; the Device pane takes the rest and
+  // keeps DEVICE_MIN. Motion starts folded, so the layout is as before until
+  // it is opened. At 768px and below, or wherever the side panes cannot have
+  // their narrowest beside the Device pane, one pane shows at a time behind
   // the word tab bar (measured, like the toolbar).
 
+  const SIDES = [
+    { key: 'files', pane: el.filesPane, head: el.filesHead, strip: el.stripFiles, split: el.splitFiles,
+      show: el.filesShow, hide: el.filesHide, hiddenFirst: false,
+      def: t => clamp(Math.round(t * 0.27), 300, 440), extra: 96,
+      skip: [el.crumbs, el.filesUpload, el.filesNewFolder, el.filesEject] },
+    { key: 'console', pane: el.consolePane, head: el.consoleHead, strip: el.stripConsole, split: el.splitConsole,
+      show: el.consoleShow, hide: el.consoleHide, hiddenFirst: false,
+      def: t => clamp(Math.round(t * 0.25), 280, 440), extra: 48, skip: [el.logCount] },
+    { key: 'motion', pane: el.motionPane, head: el.motionHead, strip: el.stripMotion, split: el.splitMotion,
+      show: el.motionShow, hide: el.motionHide, hiddenFirst: true,
+      def: () => 320, extra: 0, floor: MOTION_MIN,
+      skip: [el.motionFlat, el.motionUpright, el.motionShake, el.motionDevice] },
+  ];
+  const side = key => SIDES.find(s => s.key === key);
   const layout = loadLayout();
   let tab = 'device';
-  const mins = { files: PANE_MIN, console: PANE_MIN };
-  let eff = { files: 0, console: 0 };          // the widths in effect
+  const mins = { files: PANE_MIN, console: PANE_MIN, motion: MOTION_MIN };
+  let eff = { files: 0, console: 0, motion: 0 };          // the widths in effect
   let narrow = false;
   let filesWasVisible = false;
+  const headMenus = [];                                  // pane heads with a More menu
+  const queueHeads = rafOnce(() => { for (const m of headMenus) m.fit(); });
 
+  // Stored as { files, console, motion, hiddenFiles, hiddenConsole,
+  // hiddenMotion }; pages before Motion stored no hiddenMotion (Motion then
+  // starts folded), and the two-pane page stored { console, hidden }.
   function loadLayout() {
-    try {
-      const v = JSON.parse(lsGet(LS_LAYOUT) || '{}');
-      const num = x => (Number.isFinite(x) ? x : null);
-      return {
-        files: num(v.files),
-        console: num(v.console),
-        hiddenFiles: v.hiddenFiles === true,
-        hiddenConsole: v.hiddenConsole === true || v.hidden === true,   // `hidden`: the two-pane page
-      };
-    } catch (e) {
-      return { files: null, console: null, hiddenFiles: false, hiddenConsole: false };
+    let v = {};
+    try { v = JSON.parse(lsGet(LS_LAYOUT) || '{}') || {}; } catch (e) { v = {}; }
+    const num = x => (Number.isFinite(x) ? x : null);
+    const cap = k => 'hidden' + k[0].toUpperCase() + k.slice(1);
+    const l = { w: {}, hidden: {} };
+    for (const s of SIDES) {
+      l.w[s.key] = num(v[s.key]);
+      l.hidden[s.key] = typeof v[cap(s.key)] === 'boolean' ? v[cap(s.key)] : s.hiddenFirst;
     }
+    if (v.hidden === true && v.hiddenConsole === undefined) l.hidden.console = true;
+    return l;
   }
 
   function saveLayout() {
-    const l = layout;
-    if (l.files === null && l.console === null && !l.hiddenFiles && !l.hiddenConsole) lsDel(LS_LAYOUT);
-    else lsSet(LS_LAYOUT, JSON.stringify({ files: l.files, console: l.console, hiddenFiles: l.hiddenFiles, hiddenConsole: l.hiddenConsole }));
+    const out = {};
+    let plain = true;
+    for (const s of SIDES) {
+      const cap = 'hidden' + s.key[0].toUpperCase() + s.key.slice(1);
+      out[s.key] = layout.w[s.key];
+      out[cap] = layout.hidden[s.key];
+      if (layout.w[s.key] !== null || layout.hidden[s.key] !== s.hiddenFirst) plain = false;
+    }
+    if (plain) lsDel(LS_LAYOUT); else lsSet(LS_LAYOUT, JSON.stringify(out));
   }
 
   function panesWidth() {
@@ -350,37 +397,38 @@
   }
 
   // A pane is never narrower than its head on one row (and never under
-  // --pane-min). The Files head's words can move into its More, so its
-  // narrowest is the title, 96px of path, More and Hide. Measured while shown.
+  // --pane-min): words that can move into the head's More are not counted.
+  // Measured while shown.
   function measureMins() {
-    const need = (head, skip) => {
-      if (!isShown(head)) return 0;
-      const cs = getComputedStyle(head);
+    for (const s of SIDES) {
+      if (!isShown(s.head)) continue;
+      const cs = getComputedStyle(s.head);
       let w = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       let n = 0;
-      for (const c of head.children) {
-        if (skip.includes(c) || !isShown(c)) continue;
+      for (const c of s.head.children) {
+        if (s.skip.includes(c) || !isShown(c)) continue;
         w += c.getBoundingClientRect().width + (parseFloat(getComputedStyle(c).marginLeft) || 0);
         n++;
       }
-      return w + 16 * n;
-    };
-    const c = need(el.consoleHead, [el.logCount]);
-    if (c) mins.console = Math.max(PANE_MIN, Math.ceil(c + 48));          // and a short count
-    const f = need(el.filesHead, [el.crumbs, el.filesUpload, el.filesNewFolder, el.filesEject]);
-    if (f) mins.files = Math.max(PANE_MIN, Math.ceil(f + 96));
+      mins[s.key] = Math.max(PANE_MIN, s.floor || 0, Math.ceil(w + 16 * n + s.extra));
+    }
   }
 
+  const shownW = (s, w) => (layout.hidden[s.key] ? STRIP_W : w[s.key]);
+
   function sideWidths(total) {
-    const hf = layout.hiddenFiles;
-    const hc = layout.hiddenConsole;
-    let f = Math.max(layout.files === null ? clamp(Math.round(total * 0.27), 300, 440) : layout.files, mins.files);
-    let c = Math.max(layout.console === null ? clamp(Math.round(total * 0.25), 280, 440) : layout.console, mins.console);
-    // The Device pane keeps DEVICE_MIN: take it from the Console, then Files.
-    let over = (hf ? STRIP_W : f) + (hc ? STRIP_W : c) + DEVICE_MIN - total;
-    if (over > 0 && !hc) { const cut = Math.min(over, c - mins.console); c -= cut; over -= cut; }
-    if (over > 0 && !hf) { const cut = Math.min(over, f - mins.files); f -= cut; }
-    return { files: f, console: c };
+    const w = {};
+    for (const s of SIDES) w[s.key] = Math.max(layout.w[s.key] === null ? s.def(total) : layout.w[s.key], mins[s.key]);
+    // The Device pane keeps DEVICE_MIN: take it from the rightmost panes first.
+    let over = SIDES.reduce((n, s) => n + shownW(s, w), 0) + DEVICE_MIN - total;
+    for (const s of SIDES.slice().reverse()) {
+      if (over <= 0) break;
+      if (layout.hidden[s.key]) continue;
+      const cut = Math.min(over, w[s.key] - mins[s.key]);
+      w[s.key] -= cut;
+      over -= cut;
+    }
+    return w;
   }
 
   function setSplit(sp, off, value) {
@@ -392,22 +440,24 @@
 
   function applyPanes() {
     const total = panesWidth();
-    narrow = narrowMq.matches || total < DEVICE_MIN + mins.files + mins.console;
+    const need = DEVICE_MIN + SIDES.reduce((n, s) => n + (layout.hidden[s.key] ? STRIP_W : mins[s.key]), 0);
+    narrow = narrowMq.matches || total < need;
     document.documentElement.classList.toggle('lo-narrow', narrow);
-    const hf = layout.hiddenFiles && !narrow;
-    const hc = layout.hiddenConsole && !narrow;
     eff = sideWidths(total);
-    const wf = hf ? STRIP_W : eff.files;
-    const wc = hc ? STRIP_W : eff.console;
-    el.panes.style.gridTemplateColumns = narrow ? '' : `minmax(0, 1fr) 0 ${wf}px 0 ${wc}px`;
-    el.panes.classList.toggle('is-files-hidden', layout.hiddenFiles);
-    el.panes.classList.toggle('is-console-hidden', layout.hiddenConsole);
+    const cols = ['minmax(0, 1fr)'];
+    for (const s of SIDES) cols.push('0', `${shownW(s, eff)}px`);
+    el.panes.style.gridTemplateColumns = narrow ? '' : cols.join(' ');
     el.panes.dataset.tab = tab;
-    el.stripFiles.hidden = !layout.hiddenFiles;
-    el.stripConsole.hidden = !layout.hiddenConsole;
-    // Off beside a hidden pane (Splitter), and with one pane at a time.
-    setSplit(el.splitFiles, narrow || hf, total > 0 ? (total - wf - wc) / total * 100 : 50);
-    setSplit(el.splitConsole, narrow || hf || hc, total > 0 ? (total - wc) / total * 100 : 50);
+    // Each splitter sits on the line left of its pane: off beside a hidden
+    // pane (Splitter), and with one pane at a time.
+    let right = SIDES.reduce((n, s) => n + shownW(s, eff), 0);
+    SIDES.forEach((s, i) => {
+      el.panes.classList.toggle(`is-${s.key}-hidden`, layout.hidden[s.key]);
+      s.strip.hidden = !layout.hidden[s.key];
+      const off = narrow || layout.hidden[s.key] || (i > 0 && layout.hidden[SIDES[i - 1].key]);
+      setSplit(s.split, off, total > 0 ? (total - right) / total * 100 : 50);
+      right -= shownW(s, eff);
+    });
     for (const t of el.tabs) {
       const on = t.dataset.pane === tab;
       t.setAttribute('aria-selected', String(on));
@@ -418,55 +468,53 @@
     if (fv && !filesWasVisible) refreshFiles();
     filesWasVisible = fv;
     queueFit();
-    queueFilesHead();
+    queueHeads();
   }
 
-  function consoleVisible() {
-    return narrow ? tab === 'console' : !layout.hiddenConsole;
-  }
-
-  function filesVisible() {
-    return narrow ? tab === 'files' : !layout.hiddenFiles;
-  }
+  const paneVisible = key => (narrow ? tab === key : !layout.hidden[key]);
+  const consoleVisible = () => paneVisible('console');
+  const filesVisible = () => paneVisible('files');
 
   // Splitters: drag, arrows (16px, 64px with Shift), Enter or double-click
   // puts the line back. The first moves the Device | Files line (the Device
-  // pane takes up the difference); the second moves the Files | Console
-  // line between those two panes.
-  // d > 0 moves the line d px to the left.
-  function moveSplit(which, d, f0, c0) {
+  // pane takes up the difference); each other one moves the line between
+  // its two panes. d > 0 moves the line d px to the left.
+  function moveSplit(i, d, start) {
+    const s = SIDES[i];
     const total = panesWidth();
-    if (which === 'files') {
-      const c = layout.hiddenConsole ? STRIP_W : c0;
-      layout.files = Math.round(clamp(f0 + d, mins.files, Math.max(mins.files, total - DEVICE_MIN - c)));
+    if (i === 0) {
+      const others = SIDES.slice(1).reduce((n, o) => n + shownW(o, start), 0);
+      layout.w[s.key] = Math.round(clamp(start[s.key] + d, mins[s.key], Math.max(mins[s.key], total - DEVICE_MIN - others)));
     } else {
-      const dd = clamp(d, mins.console - c0, f0 - mins.files);
-      layout.console = Math.round(c0 + dd);
-      layout.files = Math.round(f0 - dd);
+      const p = SIDES[i - 1];
+      const dd = clamp(d, mins[s.key] - start[s.key], start[p.key] - mins[p.key]);
+      layout.w[s.key] = Math.round(start[s.key] + dd);
+      layout.w[p.key] = Math.round(start[p.key] - dd);
     }
     applyPanes();
   }
 
-  function resetSplit(which) {
-    layout.files = null;
-    if (which === 'console') layout.console = null;
+  function resetSplit(i) {
+    layout.w[SIDES[i].key] = null;
+    if (i > 0) layout.w[SIDES[i - 1].key] = null;
     applyPanes();
     saveLayout();
   }
 
-  function wireSplit(sp, which) {
+  SIDES.forEach((s, i) => {
+    const sp = s.split;
     let drag = null;
     sp.addEventListener('pointerdown', e => {
       if ((e.pointerType === 'mouse' && e.button !== 0) || sp.classList.contains('is-off')) return;
       e.preventDefault();
       try { sp.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
-      drag = { id: e.pointerId, x: e.clientX, f: eff.files, c: eff.console };
+      drag = { id: e.pointerId, x: e.clientX, start: { ...eff } };
       sp.classList.add('is-dragging');
       document.documentElement.classList.add('lo-resizing');
       sp.focus({ preventScroll: true });
     });
     sp.addEventListener('pointermove', e => {
-      if (drag && e.pointerId === drag.id) moveSplit(which, drag.x - e.clientX, drag.f, drag.c);
+      if (drag && e.pointerId === drag.id) moveSplit(i, drag.x - e.clientX, drag.start);
     });
     const end = e => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -478,51 +526,42 @@
     sp.addEventListener('pointerup', end);
     sp.addEventListener('pointercancel', end);
     sp.addEventListener('lostpointercapture', end);
-    sp.addEventListener('dblclick', () => resetSplit(which));
+    sp.addEventListener('dblclick', () => resetSplit(i));
     sp.addEventListener('keydown', e => {
       const step = e.shiftKey ? SPLIT_STEP_BIG : SPLIT_STEP;
-      if (e.key === 'ArrowLeft') moveSplit(which, step, eff.files, eff.console);
-      else if (e.key === 'ArrowRight') moveSplit(which, -step, eff.files, eff.console);
-      else if (e.key === 'Enter') { resetSplit(which); e.preventDefault(); return; }
+      if (e.key === 'ArrowLeft') moveSplit(i, step, { ...eff });
+      else if (e.key === 'ArrowRight') moveSplit(i, -step, { ...eff });
+      else if (e.key === 'Enter') { resetSplit(i); e.preventDefault(); return; }
       else return;
       e.preventDefault();
       saveLayout();
     });
-  }
-  wireSplit(el.splitFiles, 'files');
-  wireSplit(el.splitConsole, 'console');
+  });
 
-  // Hide / Show. The Device pane always stays open; Files and Console each
-  // fold into a strip with their name.
-  function setHidden(which, hide, moveFocus) {
-    if (which === 'files') layout.hiddenFiles = hide; else layout.hiddenConsole = hide;
+  // Hide / Show. The Device pane always stays open; each side pane folds into
+  // a strip with its name. Double-clicking a head (not its words) does too.
+  function setHidden(key, hide, moveFocus) {
+    layout.hidden[key] = hide;
     saveLayout();
-    if (which === 'console' && !hide) el.consoleNote.hidden = true;
+    if (key === 'console' && !hide) el.consoleNote.hidden = true;
     applyPanes();
-    if (moveFocus) {
-      const btn = which === 'files' ? (hide ? el.filesShow : el.filesHide) : (hide ? el.consoleShow : el.consoleHide);
-      btn.focus();
-    }
+    if (!hide && key === 'motion') sendImu();
+    if (moveFocus) (hide ? side(key).show : side(key).hide).focus();
   }
-  el.consoleHide.addEventListener('click', () => setHidden('console', true, true));
-  el.consoleShow.addEventListener('click', () => setHidden('console', false, true));
-  el.filesHide.addEventListener('click', () => setHidden('files', true, true));
-  el.filesShow.addEventListener('click', () => setHidden('files', false, true));
-  // Double-clicking a head (not its words) hides the pane too.
-  el.consoleHead.addEventListener('dblclick', e => {
-    if (e.target.closest('button, a') || narrow) return;
-    setHidden('console', !layout.hiddenConsole, false);
-  });
-  el.filesHead.addEventListener('dblclick', e => {
-    if (e.target.closest('button, a, nav') || narrow) return;
-    setHidden('files', !layout.hiddenFiles, false);
-  });
+  for (const s of SIDES) {
+    s.hide.addEventListener('click', () => setHidden(s.key, true, true));
+    s.show.addEventListener('click', () => setHidden(s.key, false, true));
+    s.head.addEventListener('dblclick', e => {
+      if (e.target.closest('button, a, nav') || narrow) return;
+      setHidden(s.key, !layout.hidden[s.key], false);
+    });
+  }
 
   el.resetLayout.addEventListener('click', () => {
-    layout.files = null;
-    layout.console = null;
-    layout.hiddenFiles = false;
-    layout.hiddenConsole = false;
+    for (const s of SIDES) {
+      layout.w[s.key] = null;
+      layout.hidden[s.key] = s.hiddenFirst;
+    }
     el.consoleNote.hidden = true;
     saveLayout();
     applyPanes();
@@ -553,6 +592,93 @@
     if (sheet) sheet.classList.toggle('pt-sheet--side', !narrowMq.matches);
     applyPanes();
     queueToolbar();
+  });
+
+  // A pane head never wraps: its words leave it, the least used first, into
+  // a More menu under the More word (Pane, narrow heads). With `always`,
+  // More stays when every word fits, for items of its own.
+  let openHeadMenu = null;
+  function headMenu({ head, more, menu, words, extra, always }) {
+    const m = { more, menu };
+    const usable = () => words.filter(w => !w.classList.contains('lo-unavailable'));
+    m.fit = () => {
+      if (!isShown(head)) return;
+      for (const w of words) w.hidden = false;
+      if (!always) more.hidden = true;
+      const fits = () => head.scrollWidth <= head.clientWidth + 0.5;
+      if (fits()) return;
+      more.hidden = false;
+      for (const w of usable()) {
+        if (fits()) break;
+        w.hidden = true;
+      }
+    };
+    m.open = () => {
+      if (openHeadMenu) openHeadMenu.close(false);
+      menu.textContent = '';
+      const moved = Array.from(head.children).filter(n => words.includes(n) && n.hidden && !n.classList.contains('lo-unavailable'))
+        .map(w => ({ label: w.dataset.label || w.textContent, disabled: w.disabled,
+          check: w.hasAttribute('aria-pressed') ? w.getAttribute('aria-pressed') === 'true' : undefined, act: () => w.click() }));
+      for (const it of moved.concat(extra ? extra() : [])) {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'none');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pt-link';
+        setWord(b, it.label);
+        if (it.check !== undefined) {
+          b.setAttribute('role', 'menuitemcheckbox');
+          b.setAttribute('aria-checked', String(it.check));
+        } else {
+          b.setAttribute('role', 'menuitem');
+        }
+        b.disabled = !!it.disabled;
+        b.tabIndex = -1;
+        b.addEventListener('click', () => { m.close(false); it.act(); });
+        li.appendChild(b);
+        menu.appendChild(li);
+      }
+      menu.hidden = false;
+      const r = more.getBoundingClientRect();
+      const w = menu.offsetWidth;
+      const h = menu.offsetHeight;
+      menu.style.left = `${clamp(r.right - w, 8, Math.max(8, window.innerWidth - w - 8))}px`;
+      let top = r.bottom + 4;
+      if (top + h > window.innerHeight - 8 && r.top - 4 - h >= 8) top = r.top - 4 - h;
+      menu.style.top = `${top}px`;
+      more.setAttribute('aria-expanded', 'true');
+      openHeadMenu = m;
+      const first = menu.querySelector('button:not(:disabled)');
+      if (first) first.focus();
+    };
+    m.close = focusBack => {
+      if (openHeadMenu !== m) return;
+      openHeadMenu = null;
+      menu.hidden = true;
+      more.setAttribute('aria-expanded', 'false');
+      if (focusBack) more.focus();
+    };
+    more.addEventListener('click', () => { if (openHeadMenu === m) m.close(true); else m.open(); });
+    menu.addEventListener('keydown', e => {
+      const items = Array.from(menu.querySelectorAll('button:not(:disabled)'));
+      const i = items.indexOf(document.activeElement);
+      let j = -1;
+      if (e.key === 'ArrowDown') j = (i + 1) % items.length;
+      else if (e.key === 'ArrowUp') j = (i + items.length - 1) % items.length;
+      else if (e.key === 'Home') j = 0;
+      else if (e.key === 'End') j = items.length - 1;
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); m.close(true); return; }
+      else if (e.key === 'Tab') { m.close(false); return; }
+      if (j < 0) return;
+      e.preventDefault();
+      items[j].focus();
+    });
+    headMenus.push(m);
+    return m;
+  }
+  document.addEventListener('pointerdown', e => {
+    const m = openHeadMenu;
+    if (m && !m.menu.contains(e.target) && !m.more.contains(e.target)) m.close(false);
   });
 
   // ---- the Device pane: fit, loading and errors, the line under the screen ------------
@@ -630,6 +756,8 @@
     releaseAll(false);
     closeSheetIfBusy();
     renderCardWords();
+    leafToneStop();
+    leafMicStop();
     el.stage.hidden = true;
     el.state.hidden = false;
     el.stateStatus.hidden = true;
@@ -774,7 +902,7 @@
     }
     // Trim in batches; splicing one line off a 2000-line array per print adds up.
     if (logLines.length > LOG_MAX + 200) logLines.splice(0, logLines.length - LOG_MAX);
-    if (layout.hiddenConsole && !narrow && stream !== 'web') el.consoleNote.hidden = false;
+    if (layout.hidden.console && !narrow && stream !== 'web') el.consoleNote.hidden = false;
     if (!logRaf) logRaf = requestAnimationFrame(flushLog);
   }
 
@@ -932,6 +1060,9 @@
     poweredOff = true;
     releaseAll(false);
     setLight(0);                       // the light goes out; the e-paper keeps its image
+    leafLed(0, 0, 0);
+    leafToneStop();
+    leafMicStop();
     if (!gotFrame) showScreen();
     renderUnder();
     note('power off');
@@ -1122,12 +1253,12 @@
     if (sheet) return true;
     const t = target && target.nodeType === 1 ? target : null;
     if (!t) return false;
-    return inTextField(t) || !!t.closest('.lo-console, .pt-split, [role="tablist"], .pt-words, .lo-files-pane, .pt-menu');
+    return inTextField(t) || !!t.closest('.lo-console, .pt-split, [role="tablist"], .pt-words, .lo-files-pane, .lo-motion-pane, .pt-menu');
   }
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (menuOpen) { closeMenu(true); return; }
+      if (openHeadMenu) { openHeadMenu.close(true); return; }
       if (!el.keytip.hidden) { hideTip(); return; }
       if (sheet) { e.preventDefault(); closeSheet(); }
       return;
@@ -1641,7 +1772,7 @@
     el.filesUpload.disabled = !ready || !cardIn || cardBusy;
     el.filesNewFolder.disabled = !ready || !cardIn || cardBusy;
     queueToolbar();
-    queueFilesHead();
+    queueHeads();
   }
 
   async function ejectCard() {
@@ -2196,92 +2327,15 @@
     names[j].focus();
   });
 
-  // The head: words that do not fit leave it, the least used first, into its
-  // More menu (which always holds Hidden Files and Fonts and Languages).
-  const headWords = [el.filesEject, el.filesNewFolder, el.filesUpload];
-  function fitFilesHead() {
-    if (!isShown(el.filesHead)) return;
-    for (const w of headWords) w.hidden = false;
-    const fits = () => el.filesHead.scrollWidth <= el.filesHead.clientWidth + 0.5;
-    for (const w of headWords) {
-      if (fits()) break;
-      w.hidden = true;
-    }
-  }
-  const queueFilesHead = rafOnce(fitFilesHead);
-
-  let menuOpen = false;
-  function menuItems() {
-    const items = [];
-    for (const w of [el.filesUpload, el.filesNewFolder, el.filesEject]) {
-      if (w.hidden) items.push({ label: w.textContent, disabled: w.disabled, act: () => w.click() });
-    }
-    items.push({ label: 'Hidden Files', check: files.showHidden, act: toggleHidden });
-    items.push({ label: 'Fonts and Languages', act: () => openExtras(el.filesMore) });
-    return items;
-  }
-
-  function openMenu() {
-    const ul = el.filesMenu;
-    ul.textContent = '';
-    for (const it of menuItems()) {
-      const li = document.createElement('li');
-      li.setAttribute('role', 'none');
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'pt-link';
-      setWord(b, it.label);
-      if ('check' in it) {
-        b.setAttribute('role', 'menuitemcheckbox');
-        b.setAttribute('aria-checked', String(it.check));
-      } else {
-        b.setAttribute('role', 'menuitem');
-      }
-      b.disabled = !!it.disabled;
-      b.tabIndex = -1;
-      b.addEventListener('click', () => { closeMenu(false); it.act(); });
-      li.appendChild(b);
-      ul.appendChild(li);
-    }
-    ul.hidden = false;
-    const r = el.filesMore.getBoundingClientRect();
-    const w = ul.offsetWidth;
-    const h = ul.offsetHeight;
-    ul.style.left = `${clamp(r.right - w, 8, Math.max(8, window.innerWidth - w - 8))}px`;
-    let top = r.bottom + 4;
-    if (top + h > window.innerHeight - 8 && r.top - 4 - h >= 8) top = r.top - 4 - h;
-    ul.style.top = `${top}px`;
-    el.filesMore.setAttribute('aria-expanded', 'true');
-    menuOpen = true;
-    const first = ul.querySelector('button:not(:disabled)');
-    if (first) first.focus();
-  }
-
-  function closeMenu(focusBack) {
-    if (!menuOpen) return;
-    menuOpen = false;
-    el.filesMenu.hidden = true;
-    el.filesMore.setAttribute('aria-expanded', 'false');
-    if (focusBack) el.filesMore.focus();
-  }
-
-  el.filesMore.addEventListener('click', () => { if (menuOpen) closeMenu(true); else openMenu(); });
-  el.filesMenu.addEventListener('keydown', e => {
-    const items = Array.from(el.filesMenu.querySelectorAll('button:not(:disabled)'));
-    const i = items.indexOf(document.activeElement);
-    let j = -1;
-    if (e.key === 'ArrowDown') j = (i + 1) % items.length;
-    else if (e.key === 'ArrowUp') j = (i + items.length - 1) % items.length;
-    else if (e.key === 'Home') j = 0;
-    else if (e.key === 'End') j = items.length - 1;
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
-    else if (e.key === 'Tab') { closeMenu(false); return; }
-    if (j < 0) return;
-    e.preventDefault();
-    items[j].focus();
-  });
-  document.addEventListener('pointerdown', e => {
-    if (menuOpen && !el.filesMenu.contains(e.target) && !el.filesMore.contains(e.target)) closeMenu(false);
+  // The head's words that do not fit go into its More, which always holds
+  // Hidden Files and Fonts and Languages too.
+  headMenu({
+    head: el.filesHead, more: el.filesMore, menu: el.filesMenu, always: true,
+    words: [el.filesEject, el.filesNewFolder, el.filesUpload],
+    extra: () => [
+      { label: 'Hidden Files', check: files.showHidden, act: toggleHidden },
+      { label: 'Fonts and Languages', act: () => openExtras(el.filesMore) },
+    ],
   });
 
   function toggleHidden() {
@@ -2605,6 +2659,628 @@
   }
   el.settingsExtras.addEventListener('click', () => openExtras(sheetOpener || el.openSettings));
 
+  // ---- the status LED --------------------------------------------------------------
+  //
+  // leafLed(r, g, b): each channel on (1) or off (0), as on the device (red
+  // is an M5PM1 output, green and blue M5IOE1 outputs). The colours mix
+  // additively; the CSS holds them.
+
+  const LED_NAMES = ['off', 'blue', 'green', 'cyan', 'red', 'magenta', 'yellow', 'white'];   // index r*4 + g*2 + b
+
+  function leafLed(r, g, b) {
+    const name = LED_NAMES[(r ? 4 : 0) + (g ? 2 : 0) + (b ? 1 : 0)];
+    el.led.dataset.color = name;
+    el.led.setAttribute('aria-label', `Status LED: ${name}`);
+    el.led.title = `Status LED: ${name}`;
+  }
+
+  // ---- the buzzer ------------------------------------------------------------------
+  //
+  // A passive buzzer: a square wave at the frequency, quiet. A new tone
+  // replaces the one playing; 0 Hz is silence for its length. Browsers start
+  // audio only after a gesture, so the AudioContext is made (or resumed) on
+  // the first pointer or key press on the page; tones before that are lost,
+  // as a buzzer's are that nobody hears. Sound (on/off) mutes it.
+
+  let audio = null;                  // the page's AudioContext, made on the first gesture
+  let tone = null;                   // { osc, gain } while a tone plays
+  let soundOn = lsGet(LS_SOUND) !== 'off';
+
+  function audioContext() {
+    if (!audio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { audio = new AC(); } catch (e) { return null; }
+    }
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    return audio;
+  }
+  // Capture phase: before any handler that might stop the event.
+  const unlockAudio = () => { audioContext(); };
+  document.addEventListener('pointerdown', unlockAudio, true);
+  document.addEventListener('keydown', unlockAudio, true);
+
+  function leafToneStop() {
+    if (!tone) return;
+    const t = tone;
+    tone = null;
+    try { t.osc.stop(); } catch (e) { /* already stopped */ }
+    t.osc.disconnect();
+    t.gain.disconnect();
+  }
+
+  function leafTone(hz, ms) {
+    leafToneStop();
+    hz = Number(hz) || 0;
+    const dur = Math.max(0, Number(ms) || 0) / 1000;
+    if (!soundOn || hz <= 0 || dur <= 0 || !audio || audio.state !== 'running') return;
+    const ctxA = audio;
+    const osc = ctxA.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = clamp(hz, 20, 20000);
+    const gain = ctxA.createGain();
+    // A 2 ms ramp at each end keeps the square wave from clicking.
+    const t0 = ctxA.currentTime;
+    const ramp = Math.min(0.002, dur / 4);
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(TONE_GAIN, t0 + ramp);
+    gain.gain.setValueAtTime(TONE_GAIN, t0 + dur - ramp);
+    gain.gain.linearRampToValueAtTime(0, t0 + dur);
+    osc.connect(gain);
+    gain.connect(ctxA.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur);
+    const mine = { osc, gain };
+    tone = mine;
+    osc.onended = () => {
+      if (tone === mine) tone = null;
+      osc.disconnect();
+      gain.disconnect();
+    };
+  }
+
+  // Sound: one stored preference, shown by the toolbar word (on/off) and by
+  // the words in Settings.
+  function setSound(on) {
+    soundOn = on;
+    if (on) lsDel(LS_SOUND); else lsSet(LS_SOUND, 'off');
+    if (!on) leafToneStop();
+    renderSound();
+  }
+  function renderSound() {
+    el.sound.setAttribute('aria-pressed', String(soundOn));
+    for (const r of document.querySelectorAll('input[name="sound"]')) r.checked = (r.value === 'on') === soundOn;
+    el.soundHint.textContent = soundOn
+      ? 'The buzzer\'s tones play through this computer once you have tapped or typed on the page, as browsers require.'
+      : 'The buzzer is silent.';
+    queueToolbar();
+  }
+  el.sound.addEventListener('click', () => setSound(!soundOn));
+  for (const r of document.querySelectorAll('input[name="sound"]')) {
+    r.addEventListener('change', () => { if (r.checked) setSound(r.value === 'on'); });
+  }
+  renderSound();
+
+  // ---- the microphone ----------------------------------------------------------------
+  //
+  // leafMicStart(rate) asks the browser for the microphone (only then: the
+  // browser asks the user), takes mono audio through an AudioWorklet (or a
+  // ScriptProcessor where there is none), resamples it to `rate` by linear
+  // interpolation and keeps the last second as Int16 in a ring. read() hands
+  // the oldest samples to the firmware and never waits; level() is the
+  // loudness of the last ~50 ms on the firmware's own meter scale
+  // (hal::sensor::micLevel: RMS with the mean taken out, -70 dBFS = 0,
+  // -10 dBFS = 1000), so the hairline here and the device's bar agree.
+  // Refused or missing: silent, and the Device head says so.
+
+  const MIC_WORKLET = `
+class LeafMic extends AudioWorkletProcessor {
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch && ch.length) this.port.postMessage(ch.slice(0));
+    return true;
+  }
+}
+registerProcessor('leaf-mic', LeafMic);
+`;
+  let micWorkletUrl = '';
+
+  const mic = {
+    state: 'off',              // 'off' | 'starting' | 'on' | 'blocked' | 'missing'
+    gen: 0,                    // bumps on every start and stop: a late answer is dropped
+    rate: 16000,
+    stream: null, src: null, node: null, sink: null,
+    ring: new Int16Array(16000), head: 0, count: 0,       // the last second
+    recent: new Int16Array(800), recentAt: 0, recentN: 0, // the last ~50 ms, for level()
+    pos: 0, prev: 0,           // resampler: where the next output falls, the last input sample
+    raf: 0,
+  };
+
+  function micReset(rate) {
+    mic.rate = rate;
+    mic.ring = new Int16Array(rate);
+    mic.head = 0;
+    mic.count = 0;
+    mic.recent = new Int16Array(Math.max(1, Math.round(rate * MIC_LEVEL_MS / 1000)));
+    mic.recentAt = 0;
+    mic.recentN = 0;
+    mic.pos = 0;
+    mic.prev = 0;
+  }
+
+  function micPush(v) {
+    const s = v >= 1 ? 32767 : v <= -1 ? -32768 : Math.round(v * 32767);
+    const cap = mic.ring.length;
+    mic.ring[(mic.head + mic.count) % cap] = s;
+    if (mic.count < cap) mic.count++;
+    else mic.head = (mic.head + 1) % cap;                 // full: the oldest goes
+    mic.recent[mic.recentAt] = s;
+    mic.recentAt = (mic.recentAt + 1) % mic.recent.length;
+    if (mic.recentN < mic.recent.length) mic.recentN++;
+  }
+
+  // Linear interpolation from the context's rate to mic.rate. mic.pos is
+  // where the next output sample falls, in input samples from the start of
+  // this block (it can be in [-1, 0): between the last block's end and this
+  // one's start, where mic.prev is the left neighbour).
+  function micInput(block, inRate) {
+    const step = inRate / mic.rate;
+    let p = mic.pos;
+    const last = block.length - 1;
+    while (p < last) {
+      const i = Math.floor(p);
+      const f = p - i;
+      const a = i < 0 ? mic.prev : block[i];
+      const b = block[i + 1];
+      micPush(a + (b - a) * f);
+      p += step;
+    }
+    mic.pos = p - block.length;
+    mic.prev = block[last];
+  }
+
+  function leafMicLevel() {
+    const n = mic.recentN;
+    if (mic.state !== 'on' || !n) return 0;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += mic.recent[i];
+    const mean = sum / n;
+    let sq = 0;
+    for (let i = 0; i < n; i++) { const d = mic.recent[i] - mean; sq += d * d; }
+    const rms = Math.sqrt(sq / n);
+    if (rms < 1) return 0;
+    const db = 20 * Math.log10(rms / 32768);
+    return clamp(Math.round((db - MIC_FLOOR_DB) * 1000 / (MIC_TOP_DB - MIC_FLOOR_DB)), 0, 1000);
+  }
+
+  // Copy up to `max` samples, oldest first, to the firmware's buffer at byte
+  // offset ptr; they leave the ring. The heap view is taken now: memory
+  // growth replaces it.
+  function leafMicRead(ptr, max) {
+    const n = Math.min(Math.max(0, max | 0), mic.count);
+    if (!n) return 0;
+    const M = mod || overrides;
+    const h16 = M && (M.HEAP16 || (M.HEAPU8 && new Int16Array(M.HEAPU8.buffer)));
+    if (!h16) return 0;
+    const at = (ptr >>> 0) >>> 1;
+    const cap = mic.ring.length;
+    const first = Math.min(n, cap - mic.head);
+    h16.set(mic.ring.subarray(mic.head, mic.head + first), at);
+    if (n > first) h16.set(mic.ring.subarray(0, n - first), at + first);
+    mic.head = (mic.head + n) % cap;
+    mic.count -= n;
+    return n;
+  }
+
+  function micTeardown() {
+    if (mic.node) {
+      try { mic.node.disconnect(); } catch (e) { /* gone */ }
+      if (mic.node.port) mic.node.port.onmessage = null;
+      mic.node.onaudioprocess = null;
+    }
+    for (const n of [mic.src, mic.sink]) { if (n) { try { n.disconnect(); } catch (e) { /* gone */ } } }
+    if (mic.stream) for (const t of mic.stream.getTracks()) t.stop();
+    mic.stream = mic.src = mic.node = mic.sink = null;
+  }
+
+  function leafMicStop() {
+    mic.gen++;
+    micTeardown();
+    micReset(mic.rate);
+    if (mic.state === 'on' || mic.state === 'starting') setMicState('off');
+  }
+
+  function leafMicStart(rate) {
+    rate = clamp(Math.round(Number(rate) || 16000), 4000, 48000);
+    if (mic.state === 'on' || mic.state === 'starting') {
+      if (rate === mic.rate) return 1;
+      leafMicStop();
+    }
+    const gen = ++mic.gen;
+    micReset(rate);
+    setMicState('starting');
+    micOpen(gen).catch(e => {
+      if (gen !== mic.gen) return;
+      micTeardown();
+      const name = e && e.name;
+      const missing = name === 'NotFoundError' || name === 'OverconstrainedError';
+      note(missing ? 'mic: no microphone was found; the firmware hears silence'
+        : `mic: ${name === 'NotAllowedError' ? 'the browser was not allowed to use the microphone' : (e && e.message) || e}; the firmware hears silence`, true);
+      setMicState(missing ? 'missing' : 'blocked');
+    });
+    return 1;
+  }
+
+  async function micOpen(gen) {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      const e = new Error('this page cannot reach a microphone (it needs https or localhost)');
+      e.name = 'NotAllowedError';
+      throw e;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+    if (gen !== mic.gen) { for (const t of stream.getTracks()) t.stop(); return; }
+    const ac = audioContext();
+    if (!ac) { for (const t of stream.getTracks()) t.stop(); throw new Error('this browser has no Web Audio'); }
+    // Built in locals and handed to `mic` only after the last await: a stop
+    // and a new start meanwhile own `mic` by then, and this start must drop
+    // only what it made.
+    const src = ac.createMediaStreamSource(stream);
+    // A node is only run while something downstream pulls it: a silent gain
+    // to the speakers does.
+    const sink = ac.createGain();
+    sink.gain.value = 0;
+    sink.connect(ac.destination);
+    const dropOwn = () => {
+      for (const n of [src, sink]) { try { n.disconnect(); } catch (e) { /* gone */ } }
+      for (const t of stream.getTracks()) t.stop();
+    };
+    let node = null;
+    if (ac.audioWorklet && typeof AudioWorkletNode === 'function') {
+      try {
+        if (!micWorkletUrl) micWorkletUrl = URL.createObjectURL(new Blob([MIC_WORKLET], { type: 'text/javascript' }));
+        await ac.audioWorklet.addModule(micWorkletUrl);
+        if (gen !== mic.gen) { dropOwn(); return; }
+        node = new AudioWorkletNode(ac, 'leaf-mic', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+        node.port.onmessage = e => { if (gen === mic.gen) micInput(e.data, ac.sampleRate); };
+      } catch (e) {
+        node = null;
+        note('mic: no AudioWorklet here (' + (e.message || e) + '); using a ScriptProcessor');
+      }
+    }
+    if (!node) {
+      node = ac.createScriptProcessor(2048, 1, 1);
+      node.onaudioprocess = e => { if (gen === mic.gen) micInput(e.inputBuffer.getChannelData(0), ac.sampleRate); };
+    }
+    mic.stream = stream;
+    mic.src = src;
+    mic.sink = sink;
+    mic.node = node;
+    src.connect(node);
+    node.connect(sink);
+    note(`mic: on, ${ac.sampleRate} Hz resampled to ${mic.rate} Hz`);
+    setMicState('on');
+  }
+
+  const MIC_TITLES = {
+    off: 'The firmware has not asked for the microphone',
+    starting: 'Waiting for the browser to allow the microphone',
+    on: 'The firmware is listening; the line under the word is its level',
+    blocked: 'The browser did not allow the microphone. Allow it for this site (the icon in the address bar), then the firmware can use it the next time it asks',
+    missing: 'No microphone was found on this computer',
+  };
+  const MIC_WORDS = { off: 'Mic off', starting: 'Mic off', on: 'Mic on', blocked: 'Mic blocked', missing: 'No mic' };
+
+  function setMicState(st) {
+    mic.state = st;
+    el.mic.classList.toggle('is-on', st === 'on');
+    el.micWord.textContent = MIC_WORDS[st];
+    el.mic.title = MIC_TITLES[st];
+    if (st === 'on' && !mic.raf) mic.raf = requestAnimationFrame(drawMicLevel);
+  }
+
+  // The level hairline under Mic on, redrawn each frame while it is on.
+  function drawMicLevel() {
+    mic.raf = 0;
+    if (mic.state !== 'on') { el.micLevel.firstElementChild.style.width = '0%'; return; }
+    el.micLevel.firstElementChild.style.width = `${leafMicLevel() / 10}%`;
+    mic.raf = requestAnimationFrame(drawMicLevel);
+  }
+
+  // ---- motion: the IMU ---------------------------------------------------------------
+  //
+  // The firmware reads specific force (the reaction to gravity: it points
+  // up) and turn rates, in screen axes: x to the right, y down the screen,
+  // z out of the screen. Flat face up: (0, 0, +9.81); upright in portrait,
+  // top edge up: (0, -9.81, 0). The "up" reaction moves toward a raised side.
+  //
+  // The pad: the dot is where a marble would roll, so dragging it toward a
+  // side lowers that side. Its offset from the centre, per axis, is the tilt:
+  // roll (right edge down) from x, pitch (bottom edge down, top up) from y,
+  // up to 90 degrees at the edge. Turn rates come from how fast the dot moves
+  // and fade out once it stops.
+
+  const G = 9.81;
+  const motion = {
+    roll: 0, pitch: 0,                     // degrees
+    a: [0, 0, G], gyro: [0, 0, 0],         // what the firmware gets now
+    spin: [0, 0, 0],                       // turn rates from the pad, fading
+    shakeUntil: 0, timer: 0,
+    drag: null, lastMove: 0,
+    device: false,                         // following the phone's own motion
+    devicePending: null, deviceSent: 0, deviceTimer: 0,
+    // iOS (every browser there is WebKit) reports accelerationIncludingGravity
+    // with the opposite sign; iPadOS says it is a Mac with a touch screen.
+    ios: /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  };
+
+  function poseAccel() {
+    const r = motion.roll * Math.PI / 180;
+    const p = motion.pitch * Math.PI / 180;
+    return [-G * Math.sin(r) * Math.cos(p), -G * Math.sin(p), G * Math.cos(p) * Math.cos(r)];
+  }
+
+  const PAD_R = 74;            // dot travel from the centre to the edge, px (160 - dot) / 2
+
+  function renderMotion() {
+    el.padDot.style.setProperty('--dx', `${(motion.roll / 90 * PAD_R).toFixed(1)}px`);
+    el.padDot.style.setProperty('--dy', `${(motion.pitch / 90 * PAD_R).toFixed(1)}px`);
+    const f = (v, d) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(d).padStart(d === 2 ? 5 : 6);
+    const a = motion.a;
+    const g = motion.gyro;
+    el.motionAcc.textContent = `x ${f(a[0], 2)}  y ${f(a[1], 2)}  z ${f(a[2], 2)} m/s²`;
+    el.motionGyro.textContent = `gx ${f(g[0], 1)}  gy ${f(g[1], 1)}  gz ${f(g[2], 1)} °/s`;
+  }
+
+  // Send what the firmware should read now. Called on every change, and
+  // every 50 ms while a shake or a fading turn rate runs.
+  function sendImu() {
+    const a = motion.a;
+    const g = motion.gyro;
+    callC('_leaf_imu_set', a[0], a[1], a[2], g[0], g[1], g[2]);
+    renderMotion();
+  }
+
+  // Recompute from the pose, the shake and the fading turn rates.
+  function stepMotion() {
+    const now = performance.now();
+    const base = poseAccel();
+    if (now < motion.shakeUntil) {
+      const r = n => (Math.random() * 2 - 1) * n;
+      motion.a = [base[0] + r(SHAKE_ACCEL), base[1] + r(SHAKE_ACCEL), base[2]];
+      motion.gyro = [motion.spin[0] + r(SHAKE_GYRO), motion.spin[1] + r(SHAKE_GYRO), motion.spin[2] + r(SHAKE_GYRO)];
+    } else {
+      motion.a = base;
+      motion.gyro = motion.spin.slice();
+    }
+    sendImu();
+    const fading = motion.spin.some(v => v !== 0);
+    // Once the dot stops (held or let go), its turn rates fade to nothing.
+    if (now - motion.lastMove > IMU_TICK_MS) {
+      motion.spin = motion.spin.map(v => (Math.abs(v) < 0.5 ? 0 : v * 0.6));
+    }
+    if (now < motion.shakeUntil || fading) {
+      if (!motion.timer) motion.timer = setInterval(stepMotion, IMU_TICK_MS);
+    } else if (motion.timer) {
+      clearInterval(motion.timer);
+      motion.timer = 0;
+      if (now >= motion.shakeUntil) { motion.a = poseAccel(); motion.gyro = [0, 0, 0]; sendImu(); }
+    }
+  }
+
+  function setPose(roll, pitch, dt) {
+    roll = clamp(roll, -90, 90);
+    pitch = clamp(pitch, -90, 90);
+    if (dt > 0) {
+      // Turn rates of the move, deg/s, as the firmware reads them
+      // (main/hal/hal_imu.h): gx > 0 while the top edge comes towards the
+      // viewer (pitch rising), gy > 0 while the right edge does (roll
+      // falling). The same signs as Use Device Motion.
+      motion.spin = [(pitch - motion.pitch) / dt, -(roll - motion.roll) / dt, 0];
+      motion.lastMove = performance.now();
+    }
+    motion.roll = roll;
+    motion.pitch = pitch;
+    stepMotion();
+  }
+
+  function padPoint(e) {
+    const r = el.pad.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    return [clamp(dx / PAD_R, -1, 1) * 90, clamp(dy / PAD_R, -1, 1) * 90];
+  }
+
+  el.pad.addEventListener('pointerdown', e => {
+    if (motion.device || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    try { el.pad.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
+    el.pad.focus({ preventScroll: true });
+    motion.drag = { id: e.pointerId, t: performance.now() };
+    el.pad.classList.add('is-dragging');
+    const [roll, pitch] = padPoint(e);
+    setPose(roll, pitch, 0);
+  });
+  el.pad.addEventListener('pointermove', e => {
+    if (!motion.drag || e.pointerId !== motion.drag.id) return;
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - motion.drag.t) / 1000);
+    motion.drag.t = now;
+    const [roll, pitch] = padPoint(e);
+    setPose(roll, pitch, dt);
+  });
+  const padUp = e => {
+    if (!motion.drag || e.pointerId !== motion.drag.id) return;
+    motion.drag = null;
+    el.pad.classList.remove('is-dragging');
+    stepMotion();
+  };
+  el.pad.addEventListener('pointerup', padUp);
+  el.pad.addEventListener('pointercancel', padUp);
+  el.pad.addEventListener('lostpointercapture', padUp);
+  // Keys: arrows tilt 5 degrees (15 with Shift), Home lies it flat.
+  el.pad.addEventListener('keydown', e => {
+    if (motion.device) return;
+    const step = e.shiftKey ? 15 : 5;
+    let { roll, pitch } = motion;
+    if (e.key === 'ArrowLeft') roll -= step;
+    else if (e.key === 'ArrowRight') roll += step;
+    else if (e.key === 'ArrowUp') pitch -= step;
+    else if (e.key === 'ArrowDown') pitch += step;
+    else if (e.key === 'Home') { roll = 0; pitch = 0; }
+    else return;
+    e.preventDefault();
+    setPose(roll, pitch, 0.1);
+  });
+
+  el.motionFlat.addEventListener('click', () => { motion.spin = [0, 0, 0]; setPose(0, 0, 0); });
+  el.motionUpright.addEventListener('click', () => { motion.spin = [0, 0, 0]; setPose(0, 90, 0); });
+  el.motionShake.addEventListener('click', () => {
+    motion.shakeUntil = performance.now() + SHAKE_MS;
+    stepMotion();
+  });
+
+  // The phone's own motion. accelerationIncludingGravity is in the device's
+  // frame: x right, y toward the top of the phone, z out of the screen; on
+  // Android / Chrome a phone flat face up reads z = +9.81 (the reaction, as
+  // here), so screen y = -device y. iOS reports every axis with the opposite
+  // sign, so there (a one-time check of the platform, motion.ios) the values
+  // are negated first. rotationRate is deg/s about z (alpha), x (beta) and
+  // y (gamma), so gy = -gamma.
+  function onDeviceMotion(e) {
+    const g = e.accelerationIncludingGravity;
+    if (!g || g.x === null || g.x === undefined) return;
+    const s = motion.ios ? -1 : 1;
+    const rr = e.rotationRate || {};
+    motion.devicePending = [s * g.x, -s * g.y, s * g.z, rr.beta || 0, -(rr.gamma || 0), rr.alpha || 0];
+    const wait = IMU_TICK_MS - (performance.now() - motion.deviceSent);
+    if (wait <= 0) flushDeviceMotion();
+    else if (!motion.deviceTimer) motion.deviceTimer = setTimeout(flushDeviceMotion, wait);
+  }
+
+  function flushDeviceMotion() {
+    motion.deviceTimer = 0;
+    const v = motion.devicePending;
+    if (!v || !motion.device) return;
+    motion.deviceSent = performance.now();
+    motion.a = v.slice(0, 3).map(x => Number(x) || 0);
+    motion.gyro = v.slice(3).map(x => Number(x) || 0);
+    // The pad follows: pitch from y, roll from x.
+    const u = motion.a.map(x => x / G);
+    const pitch = Math.asin(clamp(-u[1], -1, 1));
+    const cp = Math.cos(pitch);
+    const roll = cp > 1e-3 ? Math.asin(clamp(-u[0] / cp, -1, 1)) : 0;
+    motion.pitch = pitch * 180 / Math.PI;
+    motion.roll = roll * 180 / Math.PI;
+    sendImu();
+  }
+
+  async function setDeviceMotion(on) {
+    if (on === motion.device) return;
+    if (on) {
+      // Ask where the browser offers to (iOS asks the user; Chrome answers
+      // with its permission state, 'prompt' included, and then the events
+      // themselves tell). Only a no stops here.
+      const DME = window.DeviceMotionEvent;
+      if (DME && typeof DME.requestPermission === 'function') {
+        let answer = 'denied';
+        try { answer = await DME.requestPermission(); } catch (e) { answer = 'denied'; }
+        if (answer === 'denied') {
+          note('motion: the browser did not allow motion sensors; the pad stays in charge', true);
+          return;
+        }
+      }
+      motion.device = true;
+      motion.shakeUntil = 0;
+      motion.spin = [0, 0, 0];
+      window.addEventListener('devicemotion', onDeviceMotion);
+      note('motion: following this device');
+    } else {
+      motion.device = false;
+      window.removeEventListener('devicemotion', onDeviceMotion);
+      clearTimeout(motion.deviceTimer);
+      motion.deviceTimer = 0;
+      motion.gyro = [0, 0, 0];
+      setPose(clamp(motion.roll, -90, 90), clamp(motion.pitch, -90, 90), 0);
+    }
+    el.motionDevice.setAttribute('aria-pressed', String(motion.device));
+    el.pad.classList.toggle('is-following', motion.device);
+    el.pad.setAttribute('aria-disabled', String(motion.device));
+    el.motionHint.textContent = motion.device
+      ? 'The pad follows this device. Turn Use Device Motion off to drag it again.'
+      : 'The dot is where a marble would roll: drag it toward a side to lower that side, as far as upright at the edge.';
+  }
+  el.motionDevice.addEventListener('click', () => setDeviceMotion(!motion.device));
+
+  // Offer Use Device Motion where there is a sensor: on iOS always (its
+  // events only come once the user has allowed them); elsewhere once a motion
+  // event carries gravity (a desktop without a sensor sends none, or only
+  // empty or zero ones: a real accelerometer always reads about 9.8 m/s²).
+  function offerDeviceMotion() {
+    el.motionDevice.classList.remove('lo-unavailable');
+    queueHeads();
+  }
+  if (typeof window.DeviceMotionEvent !== 'undefined') {
+    if (motion.ios) {
+      offerDeviceMotion();
+    } else {
+      const probe = e => {
+        const g = e.accelerationIncludingGravity;
+        if (!g || g.x === null || g.x === undefined) return;
+        if (Math.hypot(g.x || 0, g.y || 0, g.z || 0) < 3) return;
+        window.removeEventListener('devicemotion', probe);
+        offerDeviceMotion();
+      };
+      window.addEventListener('devicemotion', probe);
+    }
+  }
+
+  headMenu({
+    head: el.motionHead, more: el.motionMore, menu: el.motionMenu, always: false,
+    words: [el.motionDevice, el.motionUpright, el.motionShake, el.motionFlat],
+  });
+
+  // ---- the battery -------------------------------------------------------------------
+  //
+  // The cell's voltage the firmware reads (it maps 3300..4200 mV to 0..100 %,
+  // linear). Kept in the browser and given to the module once it runs and on
+  // every change; an older module without _leaf_battery_set simply does not
+  // get it. No charging state: the firmware has none yet.
+
+  let batteryMv = (() => {
+    const v = Number(lsGet(LS_BATTERY));
+    return Number.isFinite(v) && v >= BATTERY_MIN && v <= BATTERY_MAX ? Math.round(v / 10) * 10 : BATTERY_DEFAULT;
+  })();
+  const batteryPct = mv => clamp(Math.round((mv - BATTERY_MIN) * 100 / (BATTERY_MAX - BATTERY_MIN)), 0, 100);
+
+  function renderBattery() {
+    const pct = batteryPct(batteryMv);
+    const volts = (batteryMv / 1000).toFixed(2);
+    el.batteryRange.value = String(batteryMv);
+    el.batteryRange.setAttribute('aria-valuetext', `${pct} %, ${volts} V`);
+    el.batteryRead.textContent = `${String(pct).padStart(3)} %  ${volts} V`;
+    for (const b of el.batteryWords) {
+      if (Number(b.dataset.mv) === batteryMv) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    }
+  }
+
+  function pushBattery() {
+    const M = mod || overrides;
+    if (ready && M && typeof M._leaf_battery_set === 'function') callC('_leaf_battery_set', batteryMv);
+  }
+
+  function setBattery(mv) {
+    batteryMv = clamp(Math.round(Number(mv) / 10) * 10, BATTERY_MIN, BATTERY_MAX);
+    lsSet(LS_BATTERY, String(batteryMv));
+    renderBattery();
+    pushBattery();
+  }
+  el.batteryRange.addEventListener('input', () => setBattery(el.batteryRange.value));
+  for (const b of el.batteryWords) b.addEventListener('click', () => setBattery(b.dataset.mv));
+  renderBattery();
+
   // ---- Save PNG ---------------------------------------------------------------------
 
   // The canvas holds exactly the panel's 480x800 pixels; the light and the
@@ -2684,6 +3360,8 @@
     showLoading('Starting');
     renderCardWords();
     refreshFiles();
+    sendImu();                         // flat, unless the Motion pane says otherwise
+    pushBattery();
     if (storage === 'idb') {
       persist();                       // save the seed copy (the IndexedDB part runs after main starts)
       startSaving();
@@ -2725,6 +3403,13 @@
       leafBrightness,
       leafPowerOff,
       leafReboot,
+      leafLed,
+      leafTone,
+      leafToneStop,
+      leafMicStart,
+      leafMicStop,
+      leafMicRead,
+      leafMicLevel,
     };
     try {
       const M = await window.createLeafOS(overrides);
@@ -2753,7 +3438,8 @@
     new ResizeObserver(() => { applyPanes(); }).observe(el.panes);
     new ResizeObserver(queueFit).observe(el.deviceBody);
     new ResizeObserver(queueFit).observe(el.under);
-    new ResizeObserver(queueFilesHead).observe(el.filesHead);
+    new ResizeObserver(queueHeads).observe(el.filesHead);
+    new ResizeObserver(queueHeads).observe(el.motionHead);
   } else {
     window.addEventListener('resize', () => { queueToolbar(); applyPanes(); });
   }

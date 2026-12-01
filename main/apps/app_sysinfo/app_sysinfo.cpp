@@ -4,6 +4,7 @@
 #include <cstdint>
 
 
+#include "app_hwtest/app_hwtest.h"
 #include "hal_power.h"
 #include "hal_storage.h"
 #include "hal_sys.h"
@@ -60,6 +61,15 @@ void SysInfoApp::onCreate(const AppContext& ctx)
               st.batteryGauge(), &core::Settings::setBatteryGauge);
     addToggle(bri_cb_name_, bri_cb_, cy + rowH + rowGap, DISP_BRIGHT_GAUGE,
               st.brightnessGauge(), &core::Settings::setBrightnessGauge);
+
+    hwtest_.setFont(ctx.ui_font);
+    hwtest_.setLabel(tr(SYS_HWTEST));
+    hwtest_.setBounds({ui::metrics::kMargin, cy + 2 * (rowH + rowGap),
+                       ui::metrics::kScreenW - 2 * ui::metrics::kMargin, rowH});
+    hwtest_.onClick([this] {
+        if (ctx_.push) ctx_.push(new HwTestApp());
+    });
+    screen_.add(&hwtest_);
 
     rebuild();
 }
