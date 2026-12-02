@@ -43,7 +43,8 @@ they return as SD Lua apps. `설정 → Wi-Fi` has a Wi-Fi on/off checkbox
    binding layer is the enforcement point.
 3. **On-screen keyboard binding** so an app can take text input (e.g. an
    arbitrary weather city) instead of a preset list / `state.txt` edit.
-4. **`http.get` on a worker task** — today it blocks the input task up to 8 s.
+4. ~~**`http.get` on a worker task**~~ — done: callbacks wait for it in a
+   coroutine while the request runs on its own task (`docs/design/lua-http.md`).
 5. **Flash budget** — Lua added ~360 KB in the `-Og` debug build; check the
    `-Os` release size, and consider trimming `lstrlib`/`ltablib` or moving the
    cert bundle to a smaller root set.

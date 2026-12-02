@@ -125,12 +125,21 @@ in order. A swipe of 60 px up from that band closes the app instead. With
 
 ### http
 - `http.get(url [, timeout_ms=8000]) -> body, status`  or  `nil, err`
-- Blocks the UI while it runs (≤ 8 s). HTTPS uses the ESP-IDF cert bundle.
-  Returns `nil, "offline"` with no Wi-Fi, and `nil, "permission"` when the
-  URL's host is not in the manifest's `net`.
-- The host shows a bottom-right "불러오는 중…" chip for the duration, so an app
-  entry or a screen change that fetches doesn't look frozen — no work needed in
-  the app.
+- HTTPS uses the ESP-IDF cert bundle. Returns `nil, "offline"` with no Wi-Fi,
+  and `nil, "permission"` when the URL's host is not in the manifest's `net`.
+- In `on_show`, `on_hide`, `on_touch` and `on_tick` the callback waits for the
+  answer (up to the timeout) without holding up the system: the screen, Back
+  and the system gestures keep working. Meanwhile:
+  - the canvas is repainted with a bottom-right "불러오는 중…" chip over it, so
+    set a message before the call and draw it (`W.msg = "불러오는 중..."`);
+  - `on_draw` can run, and sees your state as you left it before `http.get`:
+    don't leave half-built state it can't draw;
+  - `on_tick` is not called and taps on the canvas are dropped;
+  - `on_show` / `on_hide` wait and run, in order, once the callback finishes. If
+    the app is closed while it waits, `on_hide` is not called.
+- In `on_draw`, at the script's top level, inside a coroutine of your own or a
+  `table.sort` comparator, `http.get` blocks the UI instead (the chip still
+  shows). `pcall(http.get, url)` waits like a plain call.
 - The URL is percent-encoded for you — pass a plain query value (`name=New York`,
   a UTF-8 city); an already-encoded URL is left as-is.
 
@@ -172,7 +181,8 @@ you show changed: each repaint is a panel refresh (about 0.7 s).
 - Call `http.get` and `store.set` from `on_show` / `on_touch` / `on_tick`, never
   from `on_draw` — a network round-trip or an SD write in the middle of a repaint
   stalls the frame and fights the display refresh.
-- A callback that runs longer than ~9 s is aborted with `script timeout`.
+- A callback that runs longer than ~9 s is aborted with `script timeout`; the
+  time it waits in `http.get` does not count.
 - A Lua error shows on screen; the back button still works.
 - One app runs at a time (the app stack). Removing the SD card pops it.
 
@@ -234,6 +244,6 @@ url = http://<PC address>:8000/
 
 A permission settings page (to change a microphone answer without deleting
 the app); recording audio (`mic.read`); an on-screen keyboard binding for text entry;
-`http.get` on a worker task instead of blocking; clock / draw / memo
+clock / draw / memo
 reimplemented as bundled Lua apps; signed catalogs for apps from other
 authors.
