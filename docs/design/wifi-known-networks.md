@@ -1,6 +1,6 @@
 # Joining saved Wi-Fi networks on its own
 
-Status: design, 2026-11-30.
+Status: built, 2026-12-02 (designed 2026-11-30; updated to what was built).
 
 ## Goal
 
@@ -59,10 +59,17 @@ make the device cycle through networks.
   `apps/app_wifi/known_networks.{h,cpp}`: parse (host-clean, `ssid\tpassword`
   lines, duplicates collapsed, the old `/sd/wifi/known.txt` still read once),
   load and save. `WifiApp` uses it; its behaviour does not change.
-- `apps::WifiAutoJoin`, a small state machine (idle, scanning, joining) ticked
-  from the `Kernel::onTick` callback in `main.cpp`. It uses only the existing
-  `hal::wifi` calls (`scanStart`, `scanBusy`, `scanCollect`, `connect`,
-  `status`). The kernel does not change.
+- `apps::WifiAutoJoin` (`apps/app_wifi/auto_join.{h,cpp}`), a small state
+  machine (idle, scanning, joining) ticked from the `Kernel::onTick` callback
+  in `main.cpp`, which also tells it whether 설정 -> Wi-Fi is on top. It uses
+  only the existing `hal::wifi` calls (`scanStart`, `scanBusy`,
+  `scanCollect`, `connect`, `status`). The kernel does not change.
+- The "skip the network that just failed" rule applies only to the attempt
+  right after the station gives up. The 10-minute retry considers every saved
+  network, so the last network is joined again when it comes back in range.
+- Wi-Fi switched off, the card removed or the page opened while the
+  auto-join is joining: the join is left to the station, as if the page had
+  started it, and nothing is written to the settings.
 
 ## 5. What the user sees
 
@@ -81,6 +88,11 @@ costs about 0.3% radio duty; it stops as soon as Wi-Fi is switched off.
   duplicates keep the last password, blank lines); `pickKnown` (strongest
   known wins, the failed SSID is skipped, nothing known in range, an open
   network, SSIDs that differ only in case are different).
+- Emulator (the browser's network as the station, a fixed scan list): no
+  network in the settings and two saved, one in range: joins the strongest and
+  keeps it in the settings; the browser goes offline: tries the other saved
+  network, not the one that dropped, once; with 설정 -> Wi-Fi open, going
+  offline starts no auto-join.
 - Device: boot away from the NVS network with another saved one in range
   (joins it within about 25 s, NVS updated); walk out of range and back
   (joins again within 10 minutes); Wi-Fi off (no scans); 설정 → Wi-Fi open

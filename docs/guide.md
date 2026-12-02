@@ -104,7 +104,7 @@ Apps from elsewhere go in `/sd/apps/<id>/` by hand; see the
 |---|---|
 | 화면 / 글꼴 · Display & Fonts | brightness; system font and size; reader font and size; touch padding; the battery and brightness gauges in the status bar; restore defaults |
 | 제스처 · Gestures | the pull-down and swipe-up, on or off |
-| Wi-Fi | scan, join, forget, Wi-Fi on or off |
+| Wi-Fi | scan, join, forget, Wi-Fi on or off. Joined networks are remembered on the card, and when the last one is out of reach the strongest remembered network in range is joined on its own |
 | 시간 설정 · Date & Time | set the clock, or NTP sync over Wi-Fi |
 | 언어 / Language | 한국어, English, and the packs on the card |
 | 시스템 상태 · System status | battery, SD card, memory, uptime; 하드웨어 점검 / Hardware check tries the LED, buzzer, microphone and motion sensor |
