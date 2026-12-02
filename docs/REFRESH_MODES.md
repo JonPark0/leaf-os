@@ -1,3 +1,11 @@
+---
+title: "E-paper refresh modes: findings and options"
+description: "Measurements and options for the SSD1677 e-paper refresh on the PaperMono-Lite: partial and full refreshes, ghosting and speed."
+nav_order: 2
+nav_title: "Refresh modes"
+parent: Architecture
+---
+
 # E-paper refresh speed — findings & options
 
 ## What the user asked

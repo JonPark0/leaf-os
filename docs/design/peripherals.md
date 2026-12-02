@@ -1,3 +1,10 @@
+---
+title: "Design: RGB LED, buzzer, microphone and IMU"
+description: "Drivers for the status LED, buzzer, PDM microphone and BMI270 IMU of the PaperMono-Lite, and their Lua API with permissions."
+nav_order: 5
+nav_title: "Peripherals"
+---
+
 # RGB LED, buzzer, microphone and IMU
 
 Status: stages 1 (HAL, drivers, browser versions, test page) and 2 (Lua API

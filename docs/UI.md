@@ -1,3 +1,11 @@
+---
+title: "UI structure: screens, widgets and layout rules"
+description: "How LEAF OS screens are put together: PageApp, the widget library, metrics and the rules that keep 1-bit e-paper screens consistent."
+nav_order: 1
+nav_title: "UI structure"
+parent: Architecture
+---
+
 # UI structure
 
 How screens are put together, and the rules that keep them consistent on an

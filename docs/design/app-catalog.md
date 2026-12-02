@@ -1,3 +1,10 @@
+---
+title: "Design: app catalog, packaging and permissions"
+description: "How LEAF OS apps are packaged, listed in a catalog on GitHub Pages and installed on the device, with network permissions."
+nav_order: 2
+nav_title: "App catalog"
+---
+
 # App catalog: packaging, permissions, on-device install
 
 Status: design, 2026-11-07.

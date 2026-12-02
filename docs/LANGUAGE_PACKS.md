@@ -1,3 +1,10 @@
+---
+title: "Language packs and CJK fonts on the SD card"
+description: "Add a display language or a Japanese, Chinese or Korean font to LEAF OS from the SD card: the .lang format, font naming and the langgen and fontgen tools."
+nav_order: 5
+nav_title: "Language packs and fonts"
+---
+
 # Language packs & CJK fonts on the SD card
 
 The firmware ships **한국어** and **English** built in. Any other language is an

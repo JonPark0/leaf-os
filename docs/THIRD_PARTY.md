@@ -1,3 +1,10 @@
+---
+title: "Third-party and open-source components"
+description: "The libraries, fonts and icons LEAF OS includes, with their licenses."
+nav_order: 10
+nav_title: "Third-party notices"
+---
+
 # Third-party / open-source components
 
 The LEAF OS firmware includes or links the following. This file is the
@@ -53,6 +60,15 @@ Not part of the firmware image; used only by the browser build published at
 | JetBrains Mono | 300–400 | SIL Open Font License 1.1 | The JetBrains Mono Project Authors — `web/shell/fonts/OFL-JetBrainsMono.txt` |
 
 The page's look follows the maintainer's Palnarium Tools design system.
+
+## Documentation site (`docs/`)
+
+Not part of the firmware image; used only to build the site at
+https://jonpark0.github.io/leaf-os/.
+
+| Component | Version | License | Notes |
+|---|---|---|---|
+| Just the Docs | 0.12.0 | MIT | Jekyll theme, loaded at build time; `docs/_includes/components/nav/links.html` is a modified copy of its navigation include |
 
 ## First-party
 

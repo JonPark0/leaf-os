@@ -1,3 +1,10 @@
+---
+title: "Design: system gestures and quick settings"
+description: "The pull-down and swipe-up gestures of LEAF OS and the quick settings page."
+nav_order: 4
+nav_title: "Gestures"
+---
+
 # System gestures and quick settings
 
 Status: design, 2026-11-08; revised after review, 2026-11-09.
