@@ -6,6 +6,7 @@
 #include "page_app.h"
 #include "app_common.h"
 #include "hal_wifi.h"
+#include "known_networks.h"
 #include "widgets/button.h"
 #include "widgets/checkbox.h"
 #include "widgets/keyboard.h"
@@ -33,7 +34,6 @@ public:
     void onTick() override;
 
 private:
-    struct KnownNet { std::string ssid; std::string pass; };
     struct NetRow {
         std::string ssid;
         std::string pass;      // saved password when known, else empty
@@ -52,8 +52,6 @@ private:
     void joinSelected(const std::string& pass);
     void refreshStatusLine();
 
-    void loadKnown();                                   // read + de-dup known.txt
-    void saveKnown();                                   // rewrite known.txt clean
     void rememberKnown(const std::string& ssid, const std::string& pass);
     void forgetKnown(const std::string& ssid);
     const std::string* knownPass(const std::string& ssid) const;
@@ -75,7 +73,7 @@ private:
 
     hal::wifi::ScanResult results_[24];
     std::vector<NetRow>   rows_;
-    std::vector<KnownNet> known_;
+    std::vector<known_networks::Net> known_;
     int          n_results_ = 0;
     std::string  sel_ssid_;
     std::string  sel_pass_;       // pre-fill for the password field

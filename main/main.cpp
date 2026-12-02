@@ -15,6 +15,7 @@
 
 #include "app_home/app_home.h"
 #include "app_quick/app_quick.h"
+#include "app_wifi/auto_join.h"
 #include "assets.h"
 #include "boot.h"
 #include "font.h"
@@ -195,6 +196,13 @@ void leafBoot()
         const apps::App* top = k.topApp();
         if (top && std::strcmp(top->meta().id, apps::QuickSettingsApp::kId) == 0) return;
         k.pushApp(new apps::QuickSettingsApp());
+    });
+
+    // Join another saved network when the last one is out of reach.
+    static apps::WifiAutoJoin auto_join;
+    kernel.onTick([] {
+        const apps::App* top = core::Kernel::instance().topApp();
+        auto_join.tick(top && std::strcmp(top->meta().id, "wifi") == 0);
     });
 
     // A freshly updated image is on probation until it has run this long; a

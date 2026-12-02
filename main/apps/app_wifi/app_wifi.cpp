@@ -1,15 +1,12 @@
 #include "app_wifi.h"
 
 #include <cstdio>
-#include <cstring>
 #include <string>
 #include <vector>
-#include <sys/stat.h>
 
 #include <esp_log.h>
 
 #include "display_manager.h"
-#include "hal_storage.h"
 #include "i18n.h"
 #include "settings.h"
 
@@ -17,10 +14,6 @@ namespace apps {
 namespace {
 using namespace core::i18n;
 constexpr char TAG[] = "app_wifi";
-
-constexpr char kKnownDir[]     = "/sd/.wifi";
-constexpr char kKnownPath[]    = "/sd/.wifi/known.txt";
-constexpr char kKnownPathOld[] = "/sd/wifi/known.txt";   // pre-dot location
 
 const char* statusText(hal::wifi::Status s)
 {
@@ -134,7 +127,7 @@ void WifiApp::onCreate(const AppContext& ctx)
     kb_.onBackspace([this] { pw_field_.backspace(); });
     kb_.onEnter([this] { joinSelected(pw_field_.text()); });
 
-    loadKnown();
+    known_ = known_networks::load();
     showList();
     if (wifi_on_.checked()) startScan();
     else                    rebuildRows();   // show saved networks only
@@ -274,7 +267,7 @@ void WifiApp::rebuildRows()
         rows_.push_back(std::move(r));
     }
     // Then saved networks that aren't currently visible.
-    for (const KnownNet& k : known_) {
+    for (const known_networks::Net& k : known_) {
         bool seen = false;
         for (const NetRow& r : rows_) if (r.ssid == k.ssid) { seen = true; break; }
         if (seen) continue;
@@ -306,67 +299,24 @@ void WifiApp::joinSelected(const std::string& pass)
 
 const std::string* WifiApp::knownPass(const std::string& ssid) const
 {
-    for (const KnownNet& k : known_)
+    for (const known_networks::Net& k : known_)
         if (k.ssid == ssid) return &k.pass;
     return nullptr;
-}
-
-void WifiApp::loadKnown()
-{
-    known_.clear();
-    if (hal::storage::state() != hal::storage::State::Mounted) return;
-
-    FILE* f = std::fopen(kKnownPath, "r");
-    bool from_legacy = false;
-    if (!f) { f = std::fopen(kKnownPathOld, "r"); from_legacy = (f != nullptr); }
-    if (!f) return;
-
-    int raw = 0;
-    char line[256];
-    while (std::fgets(line, sizeof(line), f)) {
-        line[std::strcspn(line, "\r\n")] = '\0';
-        if (!line[0]) continue;
-        ++raw;
-        std::string ssid, pass;
-        if (char* tab = std::strchr(line, '\t')) { *tab = '\0'; ssid = line; pass = tab + 1; }
-        else { ssid = line; }
-        if (ssid.empty()) continue;
-        bool dup = false;
-        for (KnownNet& k : known_) if (k.ssid == ssid) { k.pass = pass; dup = true; break; }
-        if (!dup) known_.push_back({ssid, pass});
-    }
-    std::fclose(f);
-    ESP_LOGI(TAG, "known.txt: %d entries (%d raw lines)",
-             static_cast<int>(known_.size()), raw);
-
-    // Rewrite once if we collapsed duplicates or migrated the location.
-    if (from_legacy || raw != static_cast<int>(known_.size())) saveKnown();
-}
-
-void WifiApp::saveKnown()
-{
-    if (hal::storage::state() != hal::storage::State::Mounted) return;
-    ::mkdir(kKnownDir, 0777);
-    FILE* f = std::fopen(kKnownPath, "w");
-    if (!f) { ESP_LOGW(TAG, "cannot write %s", kKnownPath); return; }
-    for (const KnownNet& k : known_)
-        std::fprintf(f, "%s\t%s\n", k.ssid.c_str(), k.pass.c_str());
-    std::fclose(f);
 }
 
 void WifiApp::rememberKnown(const std::string& ssid, const std::string& pass)
 {
     if (ssid.empty()) return;
-    for (KnownNet& k : known_) {
+    for (known_networks::Net& k : known_) {
         if (k.ssid == ssid) {
             if (k.pass == pass) return;   // nothing changed
             k.pass = pass;
-            saveKnown();
+            known_networks::save(known_);
             return;
         }
     }
     known_.push_back({ssid, pass});
-    saveKnown();
+    known_networks::save(known_);
 }
 
 void WifiApp::forgetKnown(const std::string& ssid)
@@ -377,7 +327,7 @@ void WifiApp::forgetKnown(const std::string& ssid)
     }
     if (known_.size() != before) {
         ESP_LOGI(TAG, "forgot '%s'", ssid.c_str());
-        saveKnown();
+        known_networks::save(known_);
     }
 }
 

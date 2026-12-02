@@ -64,6 +64,11 @@ The card can go in and out while the device runs.
 설정 → Wi-Fi scans for networks; tap one and type its password. Joined networks
 are kept in `/sd/.wifi/known.txt` (`ssid`, a tab, `password`, one per line).
 
+LEAF OS goes back to the network it last joined. When that one is out of reach,
+it joins the strongest saved network in range on its own, and looks again every
+10 minutes while it is offline, so moving between home and the office needs no
+taps.
+
 Without the keyboard: put the network name on line 1 and the password on line 2
 of `/sd/.wifi.txt`. On a start with no saved network, LEAF OS copies it into
 its settings.

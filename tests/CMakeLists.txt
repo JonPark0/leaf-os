@@ -125,3 +125,19 @@ else()
 endif()
 
 add_test(NAME sensor COMMAND test_sensor)
+
+# apps/app_wifi/known_networks: the saved-network list and the auto-join's choice.
+set(WIFI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/apps/app_wifi)
+add_executable(test_wifi
+    test_main.cpp
+    test_wifi.cpp
+    ${WIFI_DIR}/known_networks.cpp)
+target_include_directories(test_wifi PRIVATE ${WIFI_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(MSVC)
+    target_compile_options(test_wifi PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(test_wifi PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME wifi COMMAND test_wifi)
