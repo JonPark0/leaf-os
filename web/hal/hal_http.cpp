@@ -40,6 +40,47 @@ EM_ASYNC_JS(int, js_fetch, (const char* url, int timeout_ms, int max_body,
     }
 });
 
+// getAsync: the fetch runs while the firmware carries on; the page keeps its
+// outcome under an id until the firmware takes it or drops it.
+EM_JS(void, js_fetch_start, (int id, const char* url, int timeout_ms, int max_body), {
+    const reqs = Module.leafHttpReqs || (Module.leafHttpReqs = new Map());
+    const req = { done: false, status: -1, bytes: null };
+    reqs.set(id, req);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout_ms > 0 ? timeout_ms : 8000);
+    fetch(UTF8ToString(url), { signal: ctrl.signal, cache: 'no-store' })
+        .then(async (res) => {
+            let bytes = new Uint8Array(await res.arrayBuffer());
+            if (max_body > 0 && bytes.length > max_body) bytes = bytes.subarray(0, max_body);
+            req.status = res.status;
+            req.bytes = bytes;
+        })
+        .catch(() => {})            // CORS, offline, DNS or the timeout: status stays -1
+        .finally(() => { clearTimeout(timer); req.done = true; });
+});
+
+EM_JS(int, js_fetch_done, (int id), {
+    const req = Module.leafHttpReqs && Module.leafHttpReqs.get(id);
+    return req && req.done ? 1 : 0;
+});
+
+// Returns the status (-1: failed) and hands over the body (malloc'd) once.
+EM_JS(int, js_fetch_take, (int id, uint8_t** body, int* len), {
+    const req = Module.leafHttpReqs.get(id);
+    Module.leafHttpReqs.delete(id);
+    if (req.status < 0) return -1;
+    const n = req.bytes.length;
+    const p = _malloc(n > 0 ? n : 1);
+    HEAPU8.set(req.bytes, p);
+    HEAPU32[body >> 2] = p;
+    HEAP32[len >> 2] = n;
+    return req.status;
+});
+
+EM_JS(void, js_fetch_drop, (int id), {
+    if (Module.leafHttpReqs) Module.leafHttpReqs.delete(id);
+});
+
 // Lower-case hex SHA-256 of [data, data+n) into out[65].
 EM_ASYNC_JS(int, js_sha256, (const uint8_t* data, int n, char* out), {
     if (!globalThis.crypto || !crypto.subtle) return 0;
@@ -83,6 +124,37 @@ Response get(const std::string& url, int timeout_ms, size_t max_body)
     Fetched f;
     fetchInto(f, url, timeout_ms, static_cast<int>(max_body));
     if (f.status < 0) { r.error = f.error; return r; }
+    r.ok = true;
+    r.status = f.status;
+    r.body.assign(reinterpret_cast<const char*>(f.body), static_cast<size_t>(f.len));
+    return r;
+}
+
+struct Pending {
+    int id = 0;
+    bool taken = false;
+    ~Pending() { if (!taken) js_fetch_drop(id); }
+};
+
+std::shared_ptr<Pending> getAsync(const std::string& url, int timeout_ms, size_t max_body)
+{
+    static int next_id = 1;
+    auto p = std::make_shared<Pending>();
+    p->id = next_id++;
+    js_fetch_start(p->id, url.c_str(), timeout_ms, static_cast<int>(max_body));
+    return p;
+}
+
+bool done(const Pending& p) { return p.taken || js_fetch_done(p.id); }
+
+Response take(Pending& p)
+{
+    Response r;
+    if (p.taken) { r.error = "ESP_FAIL"; return r; }
+    p.taken = true;
+    Fetched f;
+    f.status = js_fetch_take(p.id, &f.body, &f.len);
+    if (f.status < 0) { r.error = "ESP_FAIL"; return r; }
     r.ok = true;
     r.status = f.status;
     r.body.assign(reinterpret_cast<const char*>(f.body), static_cast<size_t>(f.len));

@@ -1,12 +1,16 @@
 #include "hal_http.h"
 
+#include <atomic>
 #include <cstdio>
 #include <memory>
+#include <utility>
 
 #include <esp_err.h>
 #include <esp_http_client.h>
 #include <mbedtls/sha256.h>
 #include <sdkconfig.h>
+
+#include "hal_sys.h"
 #if defined(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE)
 #include <esp_crt_bundle.h>
 #endif
@@ -58,6 +62,53 @@ Response get(const std::string& url, int timeout_ms, size_t max_body)
     r.ok = true;
     return r;
 }
+
+// ---- getAsync ----------------------------------------------------------------
+
+struct Pending {
+    std::string url;
+    int timeout_ms = 0;
+    size_t max_body = 0;
+    Response response;              // written by the task before `finished`
+    std::atomic<bool> finished{false};
+};
+
+namespace {
+// Room for the TLS handshake, as the updater's task has; below the UI loop
+// and the render task, so a handshake never delays a touch or a refresh.
+constexpr uint32_t kAsyncStack = 10 * 1024;
+constexpr int kAsyncPriority = 2;
+constexpr int kAsyncCore = 0;
+
+void asyncMain(void* arg)
+{
+    // The task's own reference: the request outlives a caller that gave up.
+    auto* own = static_cast<std::shared_ptr<Pending>*>(arg);
+    Pending& p = **own;
+    p.response = get(p.url, p.timeout_ms, p.max_body);
+    p.finished.store(true, std::memory_order_release);
+    delete own;
+    hal::sys::endTask();
+}
+}  // namespace
+
+std::shared_ptr<Pending> getAsync(const std::string& url, int timeout_ms, size_t max_body)
+{
+    auto p = std::make_shared<Pending>();
+    p->url = url;
+    p->timeout_ms = timeout_ms;
+    p->max_body = max_body;
+    auto* own = new std::shared_ptr<Pending>(p);
+    if (!hal::sys::spawnPinned(asyncMain, "http", kAsyncStack, own, kAsyncPriority, kAsyncCore)) {
+        delete own;
+        return nullptr;
+    }
+    return p;
+}
+
+bool done(const Pending& p) { return p.finished.load(std::memory_order_acquire); }
+
+Response take(Pending& p) { return std::move(p.response); }
 
 Download stream(const std::string& url, size_t max_bytes, int timeout_ms, const Sink& sink)
 {

@@ -225,7 +225,10 @@ std::string urlSanitize(const char* in)
     return out;
 }
 
-int http_get(lua_State* L)
+// Everything but the wait. Sets `wait` when the callback is to yield until
+// the response is in (LuaApp resumes it with the results); otherwise returns
+// the results' count, as a blocking request.
+int http_get_start(lua_State* L, bool& wait)
 {
     // Fetch every argument before building C++ objects: a luaL_* error
     // longjmps and would skip their destructors.
@@ -244,8 +247,13 @@ int http_get(lua_State* L)
 
     if (!hal::wifi::connected()) { lua_pushnil(L); lua_pushstring(L, "offline"); return 2; }
 
-    // This blocks the UI task for seconds — show a "loading…" hint first.
-    if (LuaApp* a = LuaApp::active()) a->showBusy();
+    if (app->canWait(L) && app->startRequest(url, timeout, kHttpMax)) {
+        wait = true;
+        return 0;
+    }
+
+    // Here the request blocks the UI task for seconds: show a "loading" hint first.
+    app->showBusy();
 
     const hal::http::Response r = hal::http::get(url, timeout, kHttpMax);
 
@@ -261,6 +269,15 @@ int http_get(lua_State* L)
     lua_pushlstring(L, r.body.data(), r.body.size());
     lua_pushinteger(L, r.status);
     return 2;
+}
+
+int http_get(lua_State* L)
+{
+    bool wait = false;
+    const int n = http_get_start(L, wait);
+    // Yields with nothing of C++ left on this frame: lua_yield does not return.
+    if (wait) return lua_yield(L, 0);
+    return n;
 }
 
 // ---- json.decode (cJSON -> Lua) --------------------------------------------
