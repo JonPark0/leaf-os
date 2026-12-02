@@ -1,0 +1,61 @@
+{%- comment -%}
+Included by Just the Docs at the end of <head>.
+- Dark mode: the reader's choice (saved by the header button), else the
+  system setting; switched before the page is drawn.
+- Pages in another language (lang: ko) set <html lang>; the English and Korean
+  home pages point to each other (hreflang).
+- On the home page: schema.org metadata for search engines and AI assistants.
+{%- endcomment -%}
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("leaf-os-theme"); } catch (e) {}
+    if (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) t = "dark";
+    if (t === "dark") jtd.setTheme("dark");
+  })();
+</script>
+{%- if page.lang and page.lang != site.lang %}
+<script>document.documentElement.lang = "{{ page.lang }}";</script>
+{%- endif %}
+<style>
+  :lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+  .screens { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+  .screens figure { margin: 0; width: 160px; text-align: center; font-size: 0.8rem; }
+  .screens img { width: 160px; height: auto; border: 6px solid #1b1b1b; border-radius: 10px; background: #fff; }
+</style>
+{%- if page.url == "/" or page.url == "/ko/" %}
+<link rel="alternate" hreflang="en" href="{{ '/' | absolute_url }}">
+<link rel="alternate" hreflang="ko" href="{{ '/ko/' | absolute_url }}">
+<link rel="alternate" hreflang="x-default" href="{{ '/' | absolute_url }}">
+{%- endif %}
+<link rel="icon" type="image/png" sizes="32x32" href="{{ '/assets/favicon-32.png' | relative_url }}">
+<link rel="apple-touch-icon" href="{{ '/assets/apple-touch-icon.png' | relative_url }}">
+{%- if page.url == "/" %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "LEAF OS",
+  "description": {{ page.description | jsonify }},
+  "url": {{ "/" | absolute_url | jsonify }},
+  "codeRepository": "https://github.com/JonPark0/leaf-os",
+  "programmingLanguage": ["C++", "Lua"],
+  "runtimePlatform": "ESP-IDF 5.5 (ESP32-S3)",
+  "license": "https://opensource.org/licenses/MIT",
+  "author": {"@type": "Person", "name": "JonPark0", "url": "https://github.com/JonPark0"},
+  {%- if site.github.latest_release %}
+  "version": {{ site.github.latest_release.tag_name | remove_first: "v" | jsonify }},
+  {%- endif %}
+  "keywords": ["e-reader", "e-paper", "EPUB reader", "ESP32-S3", "ESP-IDF", "M5Stack", "PaperMono-Lite",
+               "embedded operating system", "Lua", "app store", "OTA update", "WebAssembly emulator"],
+  "targetProduct": {
+    "@type": "SoftwareApplication",
+    "name": "LEAF OS",
+    "applicationCategory": "OperatingSystem",
+    "operatingSystem": "ESP32-S3",
+    "downloadUrl": "https://github.com/JonPark0/leaf-os/releases",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+}
+</script>
+{%- endif %}

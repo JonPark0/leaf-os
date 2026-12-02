@@ -1,3 +1,10 @@
+---
+title: "Design: firmware update over Wi-Fi"
+description: "How LEAF OS updates itself over Wi-Fi: the feed, the two app slots, verification and rollback."
+nav_order: 3
+nav_title: "Over-the-air updates"
+---
+
 # Firmware update over Wi-Fi (OTA)
 
 Status: design, 2026-11-08.

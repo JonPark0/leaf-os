@@ -1,3 +1,11 @@
+---
+title: "Architecture: layers, the e-paper driver and the kernel"
+description: "How LEAF OS is built: the HAL, core, gfx, ui and apps layers, the SSD1677 e-paper driver and its refresh modes, the display manager and the two-task kernel."
+nav_order: 6
+nav_title: "Architecture"
+has_children: true
+---
+
 # Architecture — LEAF OS
 
 *LEAF: Lightweight/Lua EPD Application Framework.* Living document; this file

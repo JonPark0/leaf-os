@@ -1,3 +1,11 @@
+---
+title: "The .m5f font binary format"
+description: "The .m5f bitmap font format LEAF OS reads from flash and the SD card, written by tools/fontgen."
+nav_order: 3
+nav_title: ".m5f font format"
+parent: Architecture
+---
+
 # `.m5f` font binary format (version 1)
 
 A single `.m5f` file holds **one typeface at one pixel size**. The e-reader's

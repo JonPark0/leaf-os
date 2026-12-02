@@ -1,3 +1,10 @@
+---
+title: "Design: LEAF OS in the browser (WebAssembly emulator)"
+description: "How the LEAF OS firmware builds to WebAssembly with Emscripten: the browser HAL, the SD card, the page and what differs from the device."
+nav_order: 1
+nav_title: "Browser emulator"
+---
+
 # LEAF OS in the browser
 
 Status: design and first version, 2026-11-30.

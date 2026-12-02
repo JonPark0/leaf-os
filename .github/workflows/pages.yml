@@ -1,8 +1,9 @@
 name: Pages
 
-# The site holds the app catalog (catalog/v1/), the firmware update feed
-# (firmware/v1/) and the firmware running in the browser (emulator/, with the
-# SD-card fonts and language packs it can install under emulator/sd-extras/).
+# The site holds the documentation (docs/, at the root), the app catalog
+# (catalog/v1/), the firmware update feed (firmware/v1/) and the firmware
+# running in the browser (emulator/, with the SD-card fonts and language packs
+# it can install under emulator/sd-extras/).
 # A deploy replaces the whole site, so every run builds all of them.
 
 on:
@@ -18,6 +19,7 @@ on:
       - "tools/fontgen/**"
       - "tools/langgen/**"
       - "tools/release/build_feed.py"
+      - "docs/**"
       - ".github/workflows/pages.yml"
   release:
     types: [published]   # releases made by hand; release.yml starts this itself
@@ -83,6 +85,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
+      # The documentation site is the root of the published site.
+      - name: Build the documentation
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs
+          destination: ./docs-site
+
+      # The builder runs in a container and leaves root-owned files; copy them
+      # into a directory the later steps can write to.
+      - name: Put the documentation at the site root
+        run: mkdir -p site && cp -r docs-site/. site/
 
       - name: Build the catalog
         run: python3 tools/apps/build_catalog.py --out site

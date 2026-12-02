@@ -1,0 +1,29 @@
+# LEAF OS
+
+> LEAF OS (Lightweight/Lua EPD Application Framework) is an open-source e-reader operating system for the M5Stack PaperMono-Lite (SKU C153-Lite): an ESP32-S3 board with a 480 x 800 e-paper touch screen. It is written in C++ on ESP-IDF 5.5, MIT licensed, and also builds to WebAssembly as a browser emulator. It reads EPUB and TXT books from the SD card and runs Lua apps installed from an on-device app store.
+
+Key facts:
+
+- Hardware: ESP32-S3R8, SSD1677 e-paper controller (480 x 800 portrait, partial and full refreshes), FT6336G touch, RX8130CE RTC, M5PM1 power manager, M5IOE1 I/O expander; status LED, buzzer, PDM microphone, BMI270 IMU.
+- System: home screen, file manager, bookshelf and reader (EPUB, TXT; text size, margins, line spacing; position kept per book), Wi-Fi with saved networks, NTP time, quick settings (pull down from the status bar), go home (swipe up from the bottom edge), firmware update over Wi-Fi with rollback (from v0.3.0).
+- Languages: Korean and English built in; Japanese, Simplified and Traditional Chinese from language packs (.lang) and fonts (.m5f) on the SD card.
+- Lua app kit: Lua 5.4, sandboxed. An app is a folder /sd/apps/<id>/ with app.txt (manifest: name, version, api, net, uses, entry) and main.lua defining on_show, on_hide, on_draw, on_touch, on_tick. Bindings: g (drawing), sys, store (per-app state), http.get (only hosts listed in net; the callback waits in a coroutine without freezing the screen), json.decode, and at API level 2 led, buzzer, imu, mic (only parts listed in uses; the microphone also needs the user's consent).
+- App catalog: https://jonpark0.github.io/leaf-os/catalog/v1/index.json, built from apps/ in the repository. Firmware feed: https://jonpark0.github.io/leaf-os/firmware/v1/latest.json.
+- Emulator: https://jonpark0.github.io/leaf-os/emulator/ runs the firmware from main with an SD card, the LED, buzzer, microphone, motion and battery.
+- Install: flash leaf-os-<tag>-full.bin at 0x0 with esptool from https://github.com/JonPark0/leaf-os/releases, unzip leaf-os-<tag>-sd.zip to the SD card.
+
+## Docs
+
+- [Getting started](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/getting-started.md): install, SD card, Wi-Fi, updates, building the firmware and the emulator
+- [Using LEAF OS](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/guide.md): screens, gestures, reader, apps, settings
+- [Lua app kit](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/APP_KIT.md): manifest, API reference, permissions, catalog, sample app
+- [Language packs and fonts](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/LANGUAGE_PACKS.md): .lang format, CJK fonts, tools
+- [README](https://raw.githubusercontent.com/JonPark0/leaf-os/main/README.md): overview, build, repository layout
+
+## Optional
+
+- [Architecture](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/ARCHITECTURE.md): layers, SSD1677 driver, display manager, kernel
+- [UI structure](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/UI.md): PageApp, widgets, layout rules
+- [Browser emulator design](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/design/web-emulator.md)
+- [Peripherals design](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/design/peripherals.md): LED, buzzer, microphone, IMU and their Lua API
+- [Roadmap](https://raw.githubusercontent.com/JonPark0/leaf-os/main/docs/ROADMAP.md)

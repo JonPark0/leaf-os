@@ -1,3 +1,10 @@
+---
+title: "Roadmap: planned and deferred work"
+description: "What is planned or deferred for LEAF OS."
+nav_order: 9
+nav_title: "Roadmap"
+---
+
 # Roadmap — deferred / planned work
 
 This file tracks planned work beyond the core firmware phases.

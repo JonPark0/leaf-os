@@ -1,3 +1,10 @@
+---
+title: "Lua app kit: write apps for LEAF OS"
+description: "Write SD-card apps for LEAF OS in Lua: the app.txt manifest, the drawing, storage, HTTP, JSON and device APIs, permissions, the app catalog and a sample weather app."
+nav_order: 4
+nav_title: "Lua app kit"
+---
+
 # SD app kit (Lua)
 
 Install an app from the home screen's **앱 / Apps** catalog, or drop it under

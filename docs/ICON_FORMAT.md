@@ -1,3 +1,11 @@
+---
+title: "The .m5i 1-bit icon sheet format"
+description: "The .m5i 1-bit icon sheet format for system and app icons, written by tools/icongen."
+nav_order: 4
+nav_title: ".m5i icon format"
+parent: Architecture
+---
+
 # `.m5i` — 1-bit icon sheet
 
 Baked by `tools/icongen/icongen.py` from SVGs, read on device by
