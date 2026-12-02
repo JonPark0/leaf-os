@@ -45,6 +45,10 @@ CONFIG_FREERTOS_UNICORE=n
 # overflows there (std::vector/std::string locals + tinfl). 16 KB gives margin.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 
+# --- Compiler: optimise for size (the default is -Og, for debugging). The
+# app image has to fit 95 % of its 2.5 MB slot (CI checks it). ---
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
 # --- Logging (INFO by default; HAL self-test dumps at INFO) ---
 CONFIG_LOG_DEFAULT_LEVEL_INFO=y
 

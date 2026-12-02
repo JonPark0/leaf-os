@@ -54,6 +54,19 @@ jobs:
           cd build
           python -m esptool --chip esp32s3 merge_bin -o leaf_os-merged.bin @flash_args
 
+      # Where the bytes go, for when the image nears the limit: per library
+      # and object file, and the largest symbols in flash.
+      - name: Size report
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py size-components
+          idf.py size-files > build/size-files.txt
+          head -80 build/size-files.txt
+          echo "Largest symbols:"
+          xtensa-esp32s3-elf-nm -S --size-sort -C build/leaf_os.elf > build/symbols.txt
+          tail -100 build/symbols.txt
+
       - name: Check app size
         shell: bash
         run: |
