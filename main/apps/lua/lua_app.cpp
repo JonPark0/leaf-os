@@ -2,6 +2,7 @@
 #include "hal_sys.h"
 
 #include <cstdio>
+#include <cstring>
 #include <sys/stat.h>
 #include <utility>
 
@@ -36,27 +37,26 @@ LuaApp::LuaApp(std::string dir, appstore::AppManifest manifest)
 
 LuaApp::~LuaApp()
 {
-    if (L_) { lua_close(L_); L_ = nullptr; }
+    pending_.reset();
+    if (L_) { lua_close(L_); L_ = nullptr; co_ = nullptr; }
     if (s_active_ == this) s_active_ = nullptr;
 }
 
 void LuaApp::armDeadline() { deadline_us_ = hal::sys::nowUs() + kCallbackBudgetUs; }
 bool LuaApp::timedOut() const { return hal::sys::nowUs() > deadline_us_; }
 
-// A small bottom-right "loading…" chip, painted + flushed synchronously right
-// before a call that blocks the UI task for seconds (http.get). The next normal
-// repaint paints over it. Once per callback (busy_shown_ is cleared in callCb).
-void LuaApp::showBusy()
+// A small bottom-right "loading…" chip. While a callback waits for http.get
+// it is part of the normal paint, over the app's on_draw output.
+core::Rect LuaApp::busyBox()
 {
-    if (busy_shown_) return;
-    busy_shown_ = true;
-
-    auto& dm = core::DisplayManager::instance();
-    core::Framebuffer& fb = dm.fb();
-
     constexpr int bw = 176, bh = 48;
-    const core::Rect box{core::Framebuffer::kW - bw - 14,
-                         core::Framebuffer::kH - bh - 14, bw, bh};
+    return {core::Framebuffer::kW - bw - 14, core::Framebuffer::kH - bh - 14, bw, bh};
+}
+
+void LuaApp::drawBusy(core::Framebuffer& fb) const
+{
+    const core::Rect box = busyBox();
+    const int bh = box.h;
     fb.fillRect(box, core::kBlack);                                   // 2px frame
     fb.fillRect({box.x + 2, box.y + 2, box.w - 4, box.h - 4}, core::kWhite);
 
@@ -69,8 +69,18 @@ void LuaApp::showBusy()
     if (f && f->valid())
         f->draw(fb, tx, box.y + (bh - f->lineHeight()) / 2 + f->ascent(),
                 core::i18n::tr(core::i18n::LUA_LOADING), core::kBlack);
+}
 
-    dm.invalidate(box, core::RefreshHint::Feedback);
+// Where http.get has to block (on_draw, the top level, inside a C call), the
+// chip is painted and flushed synchronously first; the next normal repaint
+// paints over it. Once per callback (busy_shown_ is cleared in callCb).
+void LuaApp::showBusy()
+{
+    if (busy_shown_) return;
+    busy_shown_ = true;
+    auto& dm = core::DisplayManager::instance();
+    drawBusy(dm.fb());
+    dm.invalidate(busyBox(), core::RefreshHint::Feedback);
     dm.flush();
 }
 
@@ -100,6 +110,122 @@ bool LuaApp::callCb(const char* name, int nargs, int /*nres*/)
     const bool repaint = lua_toboolean(L_, -1);
     lua_pop(L_, 1);
     return repaint;
+}
+
+// ---- callbacks in the coroutine ---------------------------------------------
+
+// Like callCb, but in co_, so http.get inside can wait for its answer.
+bool LuaApp::runCb(const char* name, int nargs)
+{
+    if (!L_) return false;
+    if (!error_.empty()) { lua_pop(L_, nargs); return false; }
+    lua_getglobal(L_, name);
+    if (!lua_isfunction(L_, -1)) { lua_pop(L_, nargs + 1); return false; }
+    if (nargs) lua_insert(L_, -(nargs + 1));   // move fn below the args
+    if (!co_) {
+        co_ = lua_newthread(L_);                 // inherits the watchdog hook
+        co_ref_ = luaL_ref(L_, LUA_REGISTRYINDEX);
+    }
+    lua_xmove(L_, co_, nargs + 1);
+    co_cb_ = name;
+    return resume(nargs);
+}
+
+bool LuaApp::resume(int nargs)
+{
+    s_active_ = this;
+    busy_shown_ = false;
+    armDeadline();
+    int nres = 0;
+    co_running_ = true;
+    const int st = lua_resume(co_, L_, nargs, &nres);
+    co_running_ = false;
+
+    if (st == LUA_YIELD && pending_) {          // waiting in http.get
+        lua_pop(co_, nres);
+        return false;
+    }
+    if (st == LUA_YIELD) {                      // coroutine.yield() outside a coroutine
+        lua_pop(co_, nres);
+        lua_pushstring(L_, "attempt to yield from outside a coroutine");
+        resetCoroutine();
+        fail(co_cb_);
+        return false;
+    }
+    if (st != LUA_OK) {
+        lua_xmove(co_, L_, 1);                  // the error
+        resetCoroutine();
+        fail(co_cb_);
+        return false;
+    }
+    const bool repaint = nres > 0 && lua_toboolean(co_, -nres);
+    lua_settop(co_, 0);
+    return repaint;
+}
+
+void LuaApp::resetCoroutine()
+{
+    pending_.reset();
+    lua_closethread(co_, L_);
+    lua_settop(co_, 0);
+}
+
+bool LuaApp::canWait(lua_State* L) const
+{
+    return co_running_ && L == co_ && !pending_ && lua_isyieldable(L);
+}
+
+bool LuaApp::startRequest(const std::string& url, int timeout_ms, size_t max_body)
+{
+    pending_ = hal::http::getAsync(url, timeout_ms, max_body);
+    if (!pending_) return false;
+    // Show what the callback set up before the request (a "loading" line, as
+    // the weather app does), with the chip over it.
+    screen_.invalidateRect({0, 0, core::Framebuffer::kW, core::Framebuffer::kH});
+    return true;
+}
+
+void LuaApp::finishRequest()
+{
+    const hal::http::Response r = hal::http::take(*pending_);
+    pending_.reset();
+    screen_.invalidateRect(busyBox());
+    // The results of http.get, as its blocking form returns them.
+    if (!r.ok) {
+        lua_pushnil(co_);
+        lua_pushstring(co_, r.error.c_str());
+    } else {
+        lua_pushlstring(co_, r.body.data(), r.body.size());
+        lua_pushinteger(co_, r.status);
+    }
+    if (resume(2)) screen_.invalidateAll();
+    runQueued();
+}
+
+// on_show / on_hide that came while a callback waited, in order. on_hide runs
+// as it would have then: the device parts do not answer in it.
+void LuaApp::runQueued()
+{
+    while (!pending_ && !queued_.empty()) {
+        const char* name = queued_.front();
+        queued_.pop_front();
+        const bool hide = std::strcmp(name, "on_hide") == 0;
+        const bool was_front = front_;
+        if (hide) front_ = false;
+        runCb(name, 0);
+        if (hide) {
+            front_ = was_front;
+            releaseDevices();
+        } else {
+            screen_.invalidateAll();
+        }
+    }
+}
+
+void LuaApp::showOrHide(const char* name)
+{
+    if (pending_ || !queued_.empty()) queued_.push_back(name);
+    else runCb(name, 0);
 }
 
 void LuaApp::onCreate(const AppContext& ctx)
@@ -158,23 +284,26 @@ void LuaApp::onResume()
     // was not a no.
     if (mic_prompted_ && MicPromptApp::shownCount() == prompt_serial_) mic_prompted_ = false;
     front_ = true;
-    callCb("on_show", 0);
+    showOrHide("on_show");
     screen_.invalidateAll();
 }
 
 void LuaApp::onPause()
 {
     front_ = false;
-    callCb("on_hide", 0);
+    showOrHide("on_hide");
     releaseDevices();
 }
 
 void LuaApp::onDestroy()
 {
     front_ = false;
+    // A request still running finishes on its own; its task holds the rest.
+    pending_.reset();
+    queued_.clear();
     // Finalizers run in lua_close; with front_ off they cannot turn anything
     // on, and releasing after it catches anything they tried.
-    if (L_) { lua_close(L_); L_ = nullptr; }
+    if (L_) { lua_close(L_); L_ = nullptr; co_ = nullptr; }
     releaseDevices();
 }
 
@@ -194,7 +323,11 @@ bool LuaApp::dirGone() const
 void LuaApp::onTick()
 {
     idleDevices();
-    if (callCb("on_tick", 0)) screen_.invalidateAll();
+    if (pending_) {
+        if (hal::http::done(*pending_)) finishRequest();
+        return;                                  // no on_tick while waiting
+    }
+    if (runCb("on_tick", 0)) screen_.invalidateAll();
 }
 
 std::string LuaApp::displayName() const
@@ -328,17 +461,19 @@ void LuaApp::paint(core::Framebuffer& fb)
     armDeadline();
     callCb("on_draw", 0);
     cur_fb_ = nullptr;
+    if (pending_) drawBusy(fb);
 }
 
 bool LuaApp::touch(int x, int y, ui::TouchPhase phase)
 {
     if (!error_.empty() || !L_) return false;
+    if (pending_) return true;                   // dropped while a callback waits
     const char* ph = phase == ui::TouchPhase::Down ? "down"
                    : phase == ui::TouchPhase::Move ? "move" : "up";
     lua_pushinteger(L_, x);
     lua_pushinteger(L_, y);
     lua_pushstring(L_, ph);
-    if (callCb("on_touch", 3)) screen_.invalidateAll();
+    if (runCb("on_touch", 3)) screen_.invalidateAll();
     return true;   // the Lua canvas consumes the gesture
 }
 
