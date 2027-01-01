@@ -70,8 +70,8 @@ int ReaderSettingsPopup::fontPx() const
 
 core::Rect ReaderSettingsPopup::panel() const
 {
-    return {(core::Framebuffer::kW - kPanelW) / 2,
-            (core::Framebuffer::kH - kPanelH) / 2, kPanelW, kPanelH};
+    return {(core::screenW() - kPanelW) / 2,
+            (core::screenH() - kPanelH) / 2, kPanelW, kPanelH};
 }
 
 void ReaderSettingsPopup::buildHits(std::vector<Hit>& out) const

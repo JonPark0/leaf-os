@@ -32,11 +32,16 @@ void SettingsApp::onCreate(const AppContext& ctx)
     setupPage(ctx, tr(APP_SETTINGS));
 
     list_.setFont(ctx.ui_font);
-    list_.setBounds(ui::metrics::body());
     list_.onSelect([this](int i) { onRow(i); });
     screen_.add(&list_);
 
     rebuildRows();
+}
+
+void SettingsApp::onLayout()
+{
+    PageApp::onLayout();
+    list_.setBounds(ui::metrics::body());
 }
 
 void SettingsApp::onResume() { rebuildRows(); }

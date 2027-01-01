@@ -1,5 +1,7 @@
 #include "screen.h"
 
+#include <esp_log.h>
+
 #include "display_manager.h"
 
 namespace ui {
@@ -41,13 +43,24 @@ void Screen::setOverlay(Widget* w)
 
 void Screen::invalidateRect(core::Rect r)
 {
-    dirty_ = dirty_.unite(r.clampedTo(core::Framebuffer::kW, core::Framebuffer::kH));
+    dirty_ = dirty_.unite(r.clampedTo(core::screenW(), core::screenH()));
 }
 
 void Screen::invalidateAll()
 {
     full_repaint_ = true;
-    dirty_ = {0, 0, core::Framebuffer::kW, core::Framebuffer::kH};
+    dirty_ = {0, 0, core::screenW(), core::screenH()};
+}
+
+void Screen::warnOutside(const char* app_id) const
+{
+    const core::Rect all{0, 0, core::screenW(), core::screenH()};
+    for (const Widget* w : widgets_) {
+        const core::Rect b = w->bounds();
+        if (!w->visible() || b.empty() || b.intersect(all) == b) continue;
+        ESP_LOGW("layout", "'%s' widget outside the screen (%d,%d %dx%d)", app_id,
+                 b.x, b.y, b.w, b.h);
+    }
 }
 
 void Screen::handleTouch(int x, int y, TouchPhase phase)

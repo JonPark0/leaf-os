@@ -7,13 +7,15 @@
 #include "iconset.h"
 #include "pager.h"
 #include "text_draw.h"
+#include "text_wrap.h"
 
 namespace ui {
 
 void ListView::setItems(std::vector<std::string> items)
 {
+    // The same rows again (an app resumed) keep their page.
+    if (items != items_) page_ = anchor_ = 0;
     items_ = std::move(items);
-    page_ = 0;
     invalidate();
 }
 
@@ -39,6 +41,11 @@ int ListView::rowsPerPage() const
     return std::max(1, bounds_.h / rowHeight());
 }
 
+void ListView::onResized(core::Rect)
+{
+    page_ = pageOfRow(anchor_, rowsPerPage());
+}
+
 int ListView::pageCount() const
 {
     const int rpp = rowsPerPage();
@@ -50,6 +57,7 @@ void ListView::setPage(int p)
     p = std::clamp(p, 0, pageCount() - 1);
     if (p == page_) return;
     page_ = p;
+    anchor_ = p * rowsPerPage();
     invalidate();
 }
 

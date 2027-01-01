@@ -27,6 +27,8 @@ class StoreApp : public PageApp {
 public:
     StoreApp() : PageApp("store") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
     void onTick() override;
     void onSystemChanged() override { rebuildRows(); }

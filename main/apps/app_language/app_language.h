@@ -21,6 +21,8 @@ class LanguageApp : public PageApp {
 public:
     LanguageApp() : PageApp("language") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
 
 private:
     void rebuild();

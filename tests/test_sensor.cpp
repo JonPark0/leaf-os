@@ -90,8 +90,9 @@ TEST(bmi270_decode_scales_to_si_units)
     le16(raw + 0, -4096);     // acc x: -1 g
     le16(raw + 6, 16384);     // gyr x: half of ±2000 deg/s
     le16(raw + 10, -32768);   // gyr z: full scale
+    const AxisMap straight = {{0, 1, 2}, {1, 1, 1}};
     float v[6];
-    decodeBmi270(raw, kBmi270Mount, v);
+    decodeBmi270(raw, straight, v);
     EXPECT_TRUE(near(v[0], -kGravity));
     EXPECT_TRUE(near(v[1], 0));
     EXPECT_TRUE(near(v[2], kGravity));
@@ -114,4 +115,25 @@ TEST(bmi270_axis_map_moves_and_flips_axes)
     EXPECT_TRUE(near(v[1], -kGravity));
     EXPECT_TRUE(near(v[2], 0));
     EXPECT_TRUE(near(v[4], -100 * kGyroScale));
+}
+
+TEST(bmi270_mount_reads_up_as_plus_z_when_face_up)
+{
+    // On the PaperMono-Lite the chip's z points into the screen: face up on a
+    // table it reads -1 g.
+    uint8_t raw[12] = {};
+    le16(raw + 4, -4096);
+    float v[6];
+    decodeBmi270(raw, kBmi270Mount, v);
+    EXPECT_TRUE(near(v[2], kGravity));
+}
+
+TEST(bmi270_mount_is_a_mirror_image)
+{
+    // The chip's axes are right-handed and the screen's (y down, z out) are
+    // left-handed, so any real mounting has determinant -1.
+    const AxisMap& m = kBmi270Mount;
+    const int a = m.from[0], b = m.from[1], c = m.from[2];
+    const int order = (b - a) * (c - a) * (c - b) / 2;   // +1 even, -1 odd, 0 if repeated
+    EXPECT_EQ(order * m.sign[0] * m.sign[1] * m.sign[2], -1);
 }

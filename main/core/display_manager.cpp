@@ -9,6 +9,24 @@
 namespace core {
 namespace {
 constexpr char TAG[] = "dispmgr";
+
+// The framebuffer as the panel's rows see it: the pixel at panel (px, py) is
+// at start(py) + px * step(), whichever way the screen is turned.
+struct PanelRows {
+    const uint8_t* data;
+    Orientation o = orientation();
+
+    const uint8_t* start(int py) const
+    {
+        const Point p = fromPanel(o, 0, py);
+        return data + static_cast<ptrdiff_t>(p.y) * widthOf(o) + p.x;
+    }
+    ptrdiff_t step() const
+    {
+        const Point a = fromPanel(o, 0, 0), b = fromPanel(o, 1, 0);
+        return static_cast<ptrdiff_t>(b.y - a.y) * widthOf(o) + (b.x - a.x);
+    }
+};
 }
 
 DisplayManager& DisplayManager::instance()
@@ -35,7 +53,7 @@ bool DisplayManager::init(const ssd1677::HwHooks& hooks)
     }
 
     fb_.clear(kWhite);
-    dirty_          = {0, 0, Framebuffer::kW, Framebuffer::kH};
+    dirty_          = {0, 0, screenW(), screenH()};
     hint_           = RefreshHint::Quality;
     monoBaselineValid_ = false;
     ready_          = true;
@@ -44,7 +62,7 @@ bool DisplayManager::init(const ssd1677::HwHooks& hooks)
 
 void DisplayManager::invalidate(Rect r, RefreshHint hint)
 {
-    r = r.clampedTo(Framebuffer::kW, Framebuffer::kH);
+    r = r.clampedTo(screenW(), screenH());
     if (r.empty()) return;
     hal::sys::criticalEnter();
     dirty_ = dirty_.unite(r);
@@ -55,7 +73,7 @@ void DisplayManager::invalidate(Rect r, RefreshHint hint)
 void DisplayManager::invalidateAll(RefreshHint hint)
 {
     hal::sys::criticalEnter();
-    dirty_ = {0, 0, Framebuffer::kW, Framebuffer::kH};
+    dirty_ = {0, 0, screenW(), screenH()};
     hint_  = hint;
     hal::sys::criticalExit();
 }
@@ -64,6 +82,45 @@ void DisplayManager::requestFullClear()
 {
     hal::sys::criticalEnter();
     forceFull_ = true;
+    hal::sys::criticalExit();
+}
+
+void DisplayManager::beginTurn(Orientation o)
+{
+    hal::sys::criticalEnter();
+    ++turn_;
+    turning_ = true;                 // no new flush starts packing
+    hal::sys::criticalExit();
+    for (;;) {
+        hal::sys::criticalEnter();
+        const bool busy = packing_ > 0;
+        if (!busy) setOrientation(o);
+        hal::sys::criticalExit();
+        if (!busy) return;
+        hal::sys::delayMs(1);
+    }
+}
+
+void DisplayManager::endTurn()
+{
+    invalidateAll(RefreshHint::Page);
+    hal::sys::criticalEnter();
+    turning_ = false;
+    hal::sys::criticalExit();
+}
+
+bool DisplayManager::turnShown() const
+{
+    hal::sys::criticalEnter();
+    const bool shown = shownTurn_ == turn_;
+    hal::sys::criticalExit();
+    return shown;
+}
+
+void DisplayManager::donePacking()
+{
+    hal::sys::criticalEnter();
+    --packing_;
     hal::sys::criticalExit();
 }
 
@@ -89,9 +146,10 @@ Rect DisplayManager::uiToRam(Rect ui)
 {
     // The panel maps controller RAM (rx,ry) to the physical portrait pixel
     // (x = ry, y = RAM_W-1-rx)  — verified on hardware with a corner probe.
-    // To make UI(x,y) land at physical(x,y) we transpose AND invert the RAM-x
-    // (vertical) axis:  RAM.x = RAM_W - ui.y - ui.h,  RAM.y = ui.x.
-    return {ssd1677::RAM_W - ui.y - ui.h, ui.x, ui.h, ui.w};
+    // To make a panel pixel (x,y) land at physical(x,y) we transpose AND invert
+    // the RAM-x (vertical) axis:  RAM.x = RAM_W - y - h,  RAM.y = x.
+    const Rect p = toPanel(orientation(), ui);
+    return {ssd1677::RAM_W - p.y - p.h, p.x, p.h, p.w};
 }
 
 Rect DisplayManager::align8x(Rect ram)
@@ -106,12 +164,14 @@ Rect DisplayManager::align8x(Rect ram)
 bool DisplayManager::packMonoRegion(Rect ram)
 {
     bool changed = false;
+    const PanelRows rows{fb_.data()};
+    const ptrdiff_t step = rows.step();
     for (int rx = ram.x; rx < ram.x + ram.w; ++rx) {
         const uint8_t mask = static_cast<uint8_t>(0x80u >> (rx & 7));
         const int byte_col = rx >> 3;
-        const int uy = (ssd1677::RAM_W - 1) - rx;   // vertical-axis inversion
+        const uint8_t* row = rows.start((ssd1677::RAM_W - 1) - rx);   // vertical-axis inversion
         for (int ry = ram.y; ry < ram.y + ram.h; ++ry) {
-            const uint8_t g = fb_.pixel(/*ux=*/ry, uy);
+            const uint8_t g = row[ry * step];
             uint8_t& b = plane1_[static_cast<size_t>(ry) * ssd1677::RAM_STRIDE + byte_col];
             const uint8_t nb = (g == kWhite) ? (b | mask)
                                              : static_cast<uint8_t>(b & ~mask);
@@ -129,12 +189,14 @@ bool DisplayManager::packMonoFull()
 void DisplayManager::packGrayFull()
 {
     // gray planes: p1 = g & 1, p2 = (g >> 1) & 1  (white=00 light=10 dark=01 black=11)
+    const PanelRows rows{fb_.data()};
+    const ptrdiff_t step = rows.step();
     for (int rx = 0; rx < ssd1677::RAM_W; ++rx) {
         const uint8_t mask = static_cast<uint8_t>(0x80u >> (rx & 7));
         const int byte_col = rx >> 3;
-        const int uy = (ssd1677::RAM_W - 1) - rx;   // match packMonoRegion
+        const uint8_t* row = rows.start((ssd1677::RAM_W - 1) - rx);   // match packMonoRegion
         for (int ry = 0; ry < ssd1677::RAM_H; ++ry) {
-            const uint8_t g = fb_.pixel(/*ux=*/ry, uy);
+            const uint8_t g = row[ry * step];
             const size_t idx = static_cast<size_t>(ry) * ssd1677::RAM_STRIDE + byte_col;
             if (g & 1) plane1_[idx] |= mask; else plane1_[idx] &= static_cast<uint8_t>(~mask);
             if (g & 2) plane2_[idx] |= mask; else plane2_[idx] &= static_cast<uint8_t>(~mask);
@@ -151,18 +213,31 @@ void DisplayManager::flush()
     // runs; that new dirty region must survive for the next flush rather than
     // being wiped when this one finishes.
     hal::sys::criticalEnter();
-    if (dirty_.empty() && hint_ == RefreshHint::Auto && !forceFull_) {
+    // Mid-turn the framebuffer is half painted; the request stays pending.
+    if (turning_ || (dirty_.empty() && hint_ == RefreshHint::Auto && !forceFull_)) {
         hal::sys::criticalExit();
         return;
     }
-    const Rect d = dirty_.clampedTo(Framebuffer::kW, Framebuffer::kH);
+    const Rect d = dirty_.clampedTo(screenW(), screenH());
     const RefreshHint hint = hint_;
     const bool forceFull = forceFull_;
     dirty_     = {};
     hint_      = RefreshHint::Auto;
     forceFull_ = false;
+    ++packing_;      // beginTurn waits for donePacking()
+    const uint32_t turn = turn_;
     hal::sys::criticalExit();
 
+    pushFrame(d, hint, forceFull);
+
+    // Also after a failed refresh: touch must not stay dead with a bad panel.
+    hal::sys::criticalEnter();
+    shownTurn_ = turn;
+    hal::sys::criticalExit();
+}
+
+void DisplayManager::pushFrame(const Rect& d, RefreshHint hint, bool forceFull)
+{
     const int64_t t0 = hal::sys::nowUs();
 
     const bool wantQuality = (hint == RefreshHint::Quality) || forceFull;
@@ -181,14 +256,16 @@ void DisplayManager::flush()
     const char* mode;
     bool ok = true;
     if (doFull) {
-        const bool anyGray = !fb_.rectIsMono({0, 0, Framebuffer::kW, Framebuffer::kH});
+        const bool anyGray = !fb_.rectIsMono({0, 0, screenW(), screenH()});
         if (anyGray) {
             packGrayFull();
+            donePacking();
             ok = ssd1677::refreshFullGray(plane1_, plane2_);
             monoBaselineValid_ = false;
             mode = "full-gray";
         } else {
             const bool changed = packMonoFull();
+            donePacking();
             // Skip a full refresh that would redraw identical pixels. An
             // explicit requestFullClear() (forceFull) always runs — that is the
             // deliberate "clear ghosting now" path; so does a DC-balance forced
@@ -204,7 +281,9 @@ void DisplayManager::flush()
         partialCount_ = 0;
     } else {
         const Rect ram = align8x(uiToRam(d)).clampedTo(ssd1677::RAM_W, ssd1677::RAM_H);
-        if (!packMonoRegion(ram)) {
+        const bool changed = packMonoRegion(ram);
+        donePacking();
+        if (!changed) {
             ESP_LOGD(TAG, "flush skipped (no change) dirty=(%d,%d %dx%d)", d.x, d.y, d.w, d.h);
             return;  // nothing on screen would change — don't spend a refresh
         }

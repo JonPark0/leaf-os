@@ -113,3 +113,32 @@ TEST(fit_prefix_cuts_on_scalars)
     EXPECT_EQ(fitPrefix("가나다", 50, 10, kM), size_t(6));        // two scalars + suffix
     EXPECT_EQ(fitPrefix("가나다", 5, 10, kM), size_t(0));
 }
+
+TEST(list_keeps_its_first_row_after_a_resize)
+{
+    EXPECT_EQ(ui::pageOfRow(0, 6), 0);
+    EXPECT_EQ(ui::pageOfRow(12, 6), 2);   // row 12 opens page 2
+    EXPECT_EQ(ui::pageOfRow(18, 12), 1);  // row 18 is on page 1 (12..23)
+    EXPECT_EQ(ui::pageOfRow(13, 7), 1);   // there ...
+    EXPECT_EQ(ui::pageOfRow(13, 13), 1);  // ... and back: the same page
+    EXPECT_EQ(ui::pageOfRow(5, 0), 0);
+}
+
+TEST(text_keeps_its_first_line_after_a_resize)
+{
+    // One unit wide per byte. At 11 wide each line holds two words, at 5 one.
+    const ui::text::Measure m = [](const char*, int len) { return len; };
+    const std::vector<std::string> text = {"aaaaa bbbbb ccccc ddddd", "", "eeeee fffff"};
+    const auto wide = ui::text::wrap(text, 11, m);      // ab | cd | gap | ef
+    const auto narrow = ui::text::wrap(text, 5, m);     // a | b | c | d | gap | e | f
+    const auto starts = ui::text::paginate(narrow, 10, 5, 20);
+    for (size_t line : {size_t{0}, size_t{1}, size_t{3}}) {
+        const int page = ui::text::pageHolding(wide, line, narrow, starts);
+        const size_t first = starts[page];
+        const size_t last = page + 1 < static_cast<int>(starts.size()) ? starts[page + 1] : narrow.size();
+        bool found = false;
+        for (size_t i = first; i < last; ++i) found |= narrow[i].text[0] == wide[line].text[0];
+        EXPECT_TRUE(found);
+    }
+    EXPECT_EQ(ui::text::pageHolding({}, 0, narrow, starts), 0);
+}

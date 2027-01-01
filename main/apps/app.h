@@ -11,6 +11,8 @@
 #include "font.h"
 #include "screen.h"
 
+namespace core { class Kernel; }
+
 namespace apps {
 
 class App;
@@ -38,6 +40,15 @@ public:
     virtual void onDestroy() {}
     virtual void onTick()   {}   // called each kernel tick while foregrounded
 
+    // Place the widgets for the screen's current size (ui::metrics::screenW(),
+    // screenH()). Called after onCreate, and again, before onResume if the app
+    // was covered, when the size has changed since. Only place here: onCreate
+    // creates, fills and starts things, once.
+    virtual void onLayout() {}
+
+    // False keeps the screen in portrait while this app is on top.
+    virtual bool supportsLandscape() const { return false; }
+
     // A system-wide state the app's contents may depend on has changed (e.g. an
     // SD card was inserted or removed). Only delivered to the foreground app.
     virtual void onSystemChanged() {}
@@ -54,6 +65,10 @@ public:
 
 protected:
     AppContext ctx_{};
+
+private:
+    friend class core::Kernel;
+    int laid_out_w_ = 0;   // screen width at the last onLayout
 };
 
 }  // namespace apps

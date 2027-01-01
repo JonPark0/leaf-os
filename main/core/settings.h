@@ -9,6 +9,9 @@
 
 namespace core {
 
+// How the screen is turned. Stored by number: keep the values.
+enum class OrientationSetting { Portrait = 0, Landscape = 1, LandscapeFlipped = 2 };
+
 class Settings {
 public:
     static Settings& instance();
@@ -78,6 +81,10 @@ public:
     bool gesturesEnabled() const { return gestures_; }
     void setGesturesEnabled(bool v);
 
+    // Applied with apps::applyOrientationSetting() (apps/app_common.h).
+    OrientationSetting orientation() const { return orientation_; }
+    void setOrientation(OrientationSetting v);
+
     // The user's answer when an SD app asked for the microphone, by app id:
     // kNotAsked, kDenied or kAllowed. Read from NVS on each call. The key is a
     // hash of the id (core/permission_key.h) and the value names the id, so
@@ -108,6 +115,7 @@ private:
     bool batt_gauge_      = true;    // status bar: battery as a gauge icon
     bool bright_gauge_    = false;   // status bar: brightness as text %
     bool gestures_        = true;
+    OrientationSetting orientation_ = OrientationSetting::Portrait;
     std::string font_name_ = "NanumGothic";
     std::string ui_font_family_;
     std::string read_font_family_;

@@ -22,6 +22,8 @@ class FilesApp : public PageApp {
 public:
     FilesApp() : PageApp("files") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
     void onSystemChanged() override;   // SD insert / removal
 

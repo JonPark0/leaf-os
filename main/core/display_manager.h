@@ -11,8 +11,9 @@
  *     after boot or any gray frame;
  *   - a full 4-gray refresh whenever the dirty area contains a gray value.
  *
- * UI coordinates are portrait 480 x 800; flush() transposes + inverts to the
- * controller's 800 x 480 RAM via uiToRam(), verified on hardware.
+ * UI coordinates are the turned screen's (orientation.h); flush() maps them to
+ * the portrait panel and from there, transposed + inverted, to the controller's
+ * 800 x 480 RAM via uiToRam(), verified on hardware.
  */
 #pragma once
 
@@ -55,6 +56,17 @@ public:
     // Called once per kernel tick. No-op if nothing is pending.
     void flush();
 
+    // Turn the screen. beginTurn waits until no flush is packing the framebuffer
+    // (not for the panel refresh that follows), changes the orientation and
+    // holds every flush back; the caller then lays out and paints the whole
+    // screen, and endTurn lets it out as one fast full-frame refresh. Both from
+    // the input task.
+    void beginTurn(Orientation o);
+    void endTurn();
+    // False from beginTurn until the panel shows the turned screen: until then
+    // the user is looking at, and aiming at, the old one.
+    bool turnShown() const;
+
     // True if flush() would actually refresh the panel.
     bool hasPending() const;
 
@@ -73,18 +85,21 @@ public:
 private:
     DisplayManager() = default;
 
+    void donePacking();
+    void pushFrame(const Rect& d, RefreshHint hint, bool forceFull);   // flush()'s work
+
     bool packMonoFull();               // returns true if any byte changed
     bool packMonoRegion(Rect ramRect); // returns true if any byte changed
     void packGrayFull();
-    static Rect uiToRam(Rect ui);        // transpose
+    static Rect uiToRam(Rect ui);        // turned screen -> panel -> RAM
     static Rect align8x(Rect ram);       // snap RAM-x span to a byte boundary
 
     Framebuffer fb_;
     uint8_t* plane1_ = nullptr;  // SSD1677 RAM1 (mono, or gray plane 1)
     uint8_t* plane2_ = nullptr;  // SSD1677 RAM2 (gray plane 2)
 
-    // dirty_ / hint_ / forceFull_ are written by the input task (invalidate)
-    // and snapshotted by the render task (flush); hal::sys's critical section
+    // dirty_ / hint_ / forceFull_ / turning_ are written by the input task and
+    // read by the render task (flush), which counts itself in packing_; hal::sys's critical section
     // guards them.
     Rect dirty_{};
     RefreshHint hint_        = RefreshHint::Auto;
@@ -93,6 +108,10 @@ private:
     static constexpr int kMaxRetries = 2;
     bool monoBaselineValid_  = false;
     bool forceFull_          = false;
+    bool turning_            = false;
+    uint32_t turn_           = 0;      // turns begun
+    uint32_t shownTurn_      = 0;      // the last one a flush has put on the panel
+    int  packing_            = 0;      // flushes reading the framebuffer now
     bool fullHold_           = false;
     bool ready_              = false;
 };

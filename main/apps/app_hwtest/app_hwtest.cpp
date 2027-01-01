@@ -91,7 +91,7 @@ void HwTestApp::onCreate(const AppContext& ctx)
     const int textH   = lh + kTextPad;
     const int buttonH = std::max(kMinButtonH, lh + kButtonPad);
     const int left    = ui::metrics::kMargin;
-    const int fullW   = ui::metrics::kScreenW - 2 * ui::metrics::kMargin;
+    const int fullW   = ui::metrics::screenW() - 2 * ui::metrics::kMargin;
     int y = ui::metrics::bodyTop();
 
     auto label = [&](ui::Label& l, int x, int w, ui::Label::Align a) {
@@ -168,10 +168,10 @@ void HwTestApp::onCreate(const AppContext& ctx)
     }
     y += kGap;
 
-    const int room = ui::metrics::kScreenH - ui::metrics::kMargin - y;
+    const int room = ui::metrics::screenH() - ui::metrics::kMargin - y;
     const int side = std::min(kTiltMax, room);
     if (side >= kTiltMin) {
-        tilt_.setBounds({(ui::metrics::kScreenW - side) / 2, y, side, side});
+        tilt_.setBounds({(ui::metrics::screenW() - side) / 2, y, side, side});
         screen_.add(&tilt_);
     }
 

@@ -83,7 +83,7 @@
     toolbarEject: $('toolbar-eject'), sound: $('sound'), booksInput: $('books-input'),
     tabbar: $('tabbar'), tabs: [$('tab-device'), $('tab-files'), $('tab-console'), $('tab-motion')],
     panes: $('panes'), deviceHead: $('device-head'), deviceBody: $('device-body'),
-    version: $('version'), keysWord: $('keys-word'), keytip: $('keys'),
+    version: $('version'), keysWord: $('keys-word'), rotate: $('rotate'), turn: $('turn'), keytip: $('keys'),
     stage: $('stage'), unit: $('unit'), screen: $('screen'), canvas: $('panel'),
     keys: [$('key-a'), $('key-b')], under: $('under'), hint: $('hint'), note: $('note'),
     bookError: $('book-error'), bookErrorText: $('book-error-text'), bookErrorDismiss: $('book-error-dismiss'),
@@ -683,6 +683,8 @@
 
   // ---- the Device pane: fit, loading and errors, the line under the screen ------------
 
+  let turned = 0;                    // see Rotate, below
+
   // Fit the screen and its key column into the pane body: never past 2x.
   function fitDevice() {
     if (el.stage.hidden || !isShown(el.deviceBody)) return;
@@ -694,8 +696,11 @@
     const under = el.under.offsetHeight + (parseFloat(getComputedStyle(el.under).marginTop) || 0);
     const availH = body.clientHeight - padY - under - 2;              // 2: the screen's 1 px edge
     const roomW = body.clientWidth - padX - 2;
-    const sCentred = Math.min((roomW - 2 * keyCol) / PANEL_W, availH / PANEL_H, MAX_SCALE);
-    const sTight = Math.min((roomW - keyCol) / PANEL_W, availH / PANEL_H, MAX_SCALE);
+    // The key column is beside the screen, or above or below it when turned.
+    const across = turned ? availH : roomW;
+    const along = turned ? roomW : availH;
+    const sCentred = Math.min((across - 2 * keyCol) / PANEL_W, along / PANEL_H, MAX_SCALE);
+    const sTight = Math.min((across - keyCol) / PANEL_W, along / PANEL_H, MAX_SCALE);
     // Keep the screen itself centred (an equal space left of it) unless that
     // costs size, which happens when the width is what limits.
     const tight = sCentred < sTight * 0.98;
@@ -709,11 +714,23 @@
     if (k >= 1 && k / dpr >= s * (1 - SNAP_LOSS)) s = k / dpr;
     const crisp = Math.abs(s * dpr - Math.round(s * dpr)) < 1e-6 && s * dpr >= 1;
 
-    el.unit.style.setProperty('--scale', s.toFixed(6));
+    el.turn.style.setProperty('--scale', s.toFixed(6));
+    el.turn.classList.toggle('is-turned-tight', turned !== 0 && tight);
     el.unit.classList.toggle('is-tight', tight);
     el.unit.classList.toggle('is-crisp', crisp);
   }
   const queueFit = rafOnce(fitDevice);
+
+  // Rotate: how the device is drawn and held. 0 portrait, 1 turned
+  // counter-clockwise (its right edge up), 2 clockwise (its left edge up). The
+  // firmware only sees the pose; what it shows is up to its own setting.
+  el.rotate.addEventListener('click', () => {
+    turned = (turned + 1) % 3;
+    el.turn.classList.toggle('is-ccw', turned === 1);
+    el.turn.classList.toggle('is-cw', turned === 2);
+    fitDevice();
+    if (!motion.device) poseUpright();
+  });
 
   // devicePixelRatio changes (browser zoom, another monitor) fire no resize
   // everywhere; a resolution query for the current ratio does.
@@ -1100,13 +1117,17 @@
   // the layout gives it. getBoundingClientRect() is its on-screen box (the
   // 1 px edge is on its parent, not on it), so a client point maps to the
   // panel as a fraction of that box; floor() picks the panel pixel the point
-  // falls in. Clamping keeps a drag that leaves the canvas (pointer capture
+  // falls in. Turned, the box is the turned screen's, and the fraction is
+  // turned back. Clamping keeps a drag that leaves the canvas (pointer capture
   // keeps it coming) on the panel's edge, as the touch controller would.
   function toPanel(clientX, clientY) {
     const r = el.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return [0, 0];
-    const x = Math.floor((clientX - r.left) * PANEL_W / r.width);
-    const y = Math.floor((clientY - r.top) * PANEL_H / r.height);
+    const fx = (clientX - r.left) / r.width;
+    const fy = (clientY - r.top) / r.height;
+    const [px, py] = turned === 1 ? [1 - fy, fx] : turned === 2 ? [fy, 1 - fx] : [fx, fy];
+    const x = Math.floor(px * PANEL_W);
+    const y = Math.floor(py * PANEL_H);
     return [clamp(x, 0, PANEL_W - 1), clamp(y, 0, PANEL_H - 1)];
   }
 
@@ -3135,7 +3156,14 @@ registerProcessor('leaf-mic', LeafMic);
   });
 
   el.motionFlat.addEventListener('click', () => { motion.spin = [0, 0, 0]; setPose(0, 0, 0); });
-  el.motionUpright.addEventListener('click', () => { motion.spin = [0, 0, 0]; setPose(0, 90, 0); });
+  // Upright as the device is drawn: the edge that is up has the marble rolling
+  // away from it.
+  function poseUpright() {
+    motion.spin = [0, 0, 0];
+    if (turned) setPose(turned === 1 ? -90 : 90, 0, 0);
+    else setPose(0, 90, 0);
+  }
+  el.motionUpright.addEventListener('click', poseUpright);
   el.motionShake.addEventListener('click', () => {
     motion.shakeUntil = performance.now() + SHAKE_MS;
     stepMotion();
@@ -3290,10 +3318,23 @@ registerProcessor('leaf-mic', LeafMic);
     return `leaf-os-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
   }
 
+  // The picture the way up it is drawn: turned with Rotate.
+  function asDrawn() {
+    if (!turned) return el.canvas;
+    const c = document.createElement('canvas');
+    c.width = PANEL_H;
+    c.height = PANEL_W;
+    const g = c.getContext('2d');
+    g.translate(turned === 1 ? 0 : PANEL_H, turned === 1 ? PANEL_W : 0);
+    g.rotate(turned === 1 ? -Math.PI / 2 : Math.PI / 2);
+    g.drawImage(el.canvas, 0, 0);
+    return c;
+  }
+
   el.savePng.addEventListener('click', () => {
     if (!gotFrame) return;
     const name = pngName(new Date());
-    el.canvas.toBlob(blob => {
+    asDrawn().toBlob(blob => {
       if (!blob) { note('Save PNG: the browser could not encode the screen', true); return; }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);

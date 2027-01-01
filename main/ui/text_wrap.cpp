@@ -84,4 +84,32 @@ size_t fitSuffixStart(const std::string& s, int avail, int prefix_w, const Measu
     return start;
 }
 
+namespace {
+// How much of the text a line holds, counted so that two wraps of the same
+// paragraphs agree: bytes other than spaces, which a break may drop.
+size_t weight(const Line& l)
+{
+    if (l.gap) return 1;
+    size_t n = 0;
+    for (char c : l.text) n += c != ' ';
+    return n;
+}
+}  // namespace
+
+int pageHolding(const std::vector<Line>& old_lines, size_t old_line,
+                const std::vector<Line>& lines, const std::vector<size_t>& starts)
+{
+    size_t before = 0;
+    for (size_t i = 0; i < old_line && i < old_lines.size(); ++i) before += weight(old_lines[i]);
+
+    size_t line = 0;
+    for (size_t end = 0; line < lines.size(); ++line) {
+        end += weight(lines[line]);
+        if (end > before) break;
+    }
+    int page = 0;
+    while (page + 1 < static_cast<int>(starts.size()) && starts[static_cast<size_t>(page) + 1] <= line) ++page;
+    return page;
+}
+
 }  // namespace ui::text

@@ -1,5 +1,5 @@
 /*
- * Minimal retained-mode widget base. A widget owns a rectangle in portrait UI
+ * Minimal retained-mode widget base. A widget owns a rectangle in UI
  * coordinates, paints itself into the framebuffer, and may consume touch.
  * Repaint is driven by invalidate(), which bubbles a dirty rect to the Screen.
  */
@@ -23,8 +23,10 @@ public:
     {
         if (b == bounds_) return;
         invalidate();
+        const core::Rect old = bounds_;
         bounds_ = b;
         invalidate();
+        if (old.w != b.w || old.h != b.h) onResized(old);
     }
     core::Rect bounds() const { return bounds_; }
 
@@ -41,6 +43,10 @@ public:
     virtual bool onTouch(int /*x*/, int /*y*/, TouchPhase /*phase*/) { return false; }
 
 protected:
+    // The size changed (bounds_ is the new one): a turn of the screen, or a page
+    // laid out again. A widget that keeps a page keeps its content in view.
+    virtual void onResized(core::Rect /*old*/) {}
+
     void invalidate();  // request a repaint of bounds_
 
     core::Rect bounds_{};

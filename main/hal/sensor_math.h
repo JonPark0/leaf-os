@@ -87,9 +87,12 @@ struct AxisMap {
     int8_t from[3];
     int8_t sign[3];
 };
-// The BMI270 as mounted on the PaperMono-Lite. Identity until it is checked on
-// a device (the test page shows it at once: z = +9.8 flat and face up).
-inline constexpr AxisMap kBmi270Mount = {{0, 1, 2}, {1, 1, 1}};
+// The BMI270 as mounted on the PaperMono-Lite. Its z points into the screen:
+// face up on a table, the chip reads z = -9.8 (seen on a device). x and y are
+// not checked yet: the chip may also be turned by quarter turns in the
+// screen's plane (the test page shows it: upright in portrait is y = -9.8, and
+// lowering the right edge makes x negative).
+inline constexpr AxisMap kBmi270Mount = {{0, 1, 2}, {1, 1, -1}};
 
 inline void toScreen(const AxisMap& m, const float chip[3], float out[3])
 {

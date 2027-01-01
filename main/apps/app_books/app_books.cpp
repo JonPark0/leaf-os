@@ -25,7 +25,6 @@ void BooksApp::onCreate(const AppContext& ctx)
     setupPage(ctx, tr(APP_BOOKS), TitleStyle::BesideBack);
 
     list_.setFont(ctx.ui_font);
-    list_.setBounds(ui::metrics::body());
     list_.onSelect([this](int i) { openBook(i); });
     list_.iconFor([this](int i) -> const char* {
         return (i >= 0 && i < static_cast<int>(books_.size())) ? "book" : nullptr;
@@ -41,12 +40,18 @@ void BooksApp::onCreate(const AppContext& ctx)
 
     // Added after list_ so its white row-fill never paints over the message.
     empty_.setFont(ctx.ui_font);
-    empty_.setBounds({0, bodyTop() + 60, ui::metrics::kScreenW, 40});
     empty_.setAlign(ui::Label::Align::Center);
     empty_.setVisible(false);
     screen_.add(&empty_);
 
     scan();
+}
+
+void BooksApp::onLayout()
+{
+    PageApp::onLayout();
+    list_.setBounds(ui::metrics::body());
+    empty_.setBounds({0, bodyTop() + 60, ui::metrics::screenW(), 40});
 }
 
 void BooksApp::onResume()

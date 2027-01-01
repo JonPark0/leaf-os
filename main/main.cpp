@@ -13,6 +13,7 @@
 
 #include <esp_log.h>
 
+#include "app_common.h"
 #include "app_home/app_home.h"
 #include "app_quick/app_quick.h"
 #include "app_wifi/auto_join.h"
@@ -186,6 +187,7 @@ void leafBoot()
     if (!kernel.init(hooks)) die("kernel init failed");
     kernel.setUiFont(ui_font);
 
+    apps::applyOrientationSetting();
     static apps::HomeApp home;
     kernel.setRootApp(&home);
 

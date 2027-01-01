@@ -18,6 +18,8 @@ class AboutApp : public PageApp {
 public:
     AboutApp() : PageApp("about") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
 
 private:
     ui::TextView body_;

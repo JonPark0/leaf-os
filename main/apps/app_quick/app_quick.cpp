@@ -17,10 +17,11 @@ namespace apps {
 namespace {
 using namespace core::i18n;
 
-constexpr int kRows    = 5;
+constexpr int kRows    = 6;
 constexpr int kMinRowH = 56;   // a comfortable tap target at the default font
 constexpr int kRowPad  = 20;   // row height above the font's line height
 constexpr int kGap     = 12;   // between rows
+constexpr int kColGap  = 24;   // between the two columns in landscape
 constexpr int kStepW   = 60;   // the - and + buttons
 constexpr int kCheckW  = 80;   // checkbox touch area; it draws its box at the right edge
 constexpr int64_t kStatusPeriodUs = 1'000'000;
@@ -44,110 +45,82 @@ const char* wifiDetail(bool on, hal::wifi::Status s)
 void QuickSettingsApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(QS_TITLE));
-
     const gfx::Font* font = ctx.ui_font;
-    const bool have_font = font && font->valid();
-    auto textW = [&](const char* s) { return have_font ? font->measure(s) : 0; };
 
-    // Rows grow with the system font so a larger size still fits its text, but
-    // never past an equal share of the body, so all five stay on screen.
-    const int top  = ui::metrics::bodyTop();
-    const int lh   = have_font ? font->lineHeight() : 0;
-    const int fit  = (ui::metrics::kScreenH - ui::metrics::kMargin - top - (kRows - 1) * kGap) / kRows;
-    const int rowH = std::min(std::max(kMinRowH, lh + kRowPad), fit);
-    auto rowY = [&](int i) { return top + i * (rowH + kGap); };
-
-    const int left  = ui::metrics::kMargin;
-    const int right = ui::metrics::kScreenW - ui::metrics::kMargin;   // control columns end here
-    const int fullW = right - left;
-
-    // 1. Brightness: name | - | NN% | +, the controls right-aligned. The value
-    // column is wide enough for "100%" in the current font.
-    int y = rowY(0);
-    const int plusX  = right - kStepW;
-    const int valueW = std::max(96, textW("100%") + 16);
-    const int valueX = plusX - 4 - valueW;
-    const int minusX = valueX - 4 - kStepW;
-    const int nameW  = minusX - 8 - left;
-
+    // 1. Brightness: name | - | NN% | +.
     bright_name_.setFont(font);
     bright_name_.setText(tr(DISP_BRIGHTNESS));
     bright_name_.setAlign(ui::Label::Align::Left);
-    bright_name_.setBounds({left, y, nameW, rowH});
     screen_.add(&bright_name_);
 
     bright_minus_.setFont(font);
     bright_minus_.setLabel("-");
-    bright_minus_.setBounds({minusX, y, kStepW, rowH});
     bright_minus_.onClick([this] { stepBrightness(-1); });
     screen_.add(&bright_minus_);
 
     bright_value_.setFont(font);
     bright_value_.setAlign(ui::Label::Align::Center);
-    bright_value_.setBounds({valueX, y, valueW, rowH});
     screen_.add(&bright_value_);
 
     bright_plus_.setFont(font);
     bright_plus_.setLabel("+");
-    bright_plus_.setBounds({plusX, y, kStepW, rowH});
     bright_plus_.onClick([this] { stepBrightness(+1); });
     screen_.add(&bright_plus_);
 
-    // 2. Wi-Fi: name, then the state from just after it up to the checkbox, so
-    // a network name gets all the room there is. The checkbox fills its whole
-    // rect white when it paints, so no label may reach under it.
-    y = rowY(1);
-    const int checkX    = right - kCheckW;
-    const int wifiNameW = std::min(textW(tr(QS_WIFI)), nameW);
-    const int detailX   = left + wifiNameW + 16;
-
+    // 2. Wi-Fi: name | state | checkbox.
     wifi_name_.setFont(font);
     wifi_name_.setText(tr(QS_WIFI));
     wifi_name_.setAlign(ui::Label::Align::Left);
-    wifi_name_.setBounds({left, y, wifiNameW, rowH});
     screen_.add(&wifi_name_);
 
     wifi_detail_.setFont(font);
     wifi_detail_.setAlign(ui::Label::Align::Left);
-    wifi_detail_.setBounds({detailX, y, checkX - 8 - detailX, rowH});
     screen_.add(&wifi_detail_);
 
     wifi_on_.setFont(font);
-    wifi_on_.setBounds({checkX, y, kCheckW, rowH});
     wifi_on_.onToggle([this](bool on) {
         setWifiEnabled(on);
         refreshWifi(true);
     });
     screen_.add(&wifi_on_);
 
-    // 3. Clear screen: the ghosting the user means is on the screen underneath,
+    // 3. Orientation: name | the value, a tap for the next one. It turns this
+    // page too.
+    orient_name_.setFont(font);
+    orient_name_.setText(tr(ORIENT_TITLE));
+    orient_name_.setAlign(ui::Label::Align::Left);
+    screen_.add(&orient_name_);
+
+    orient_.setFont(font);
+    orient_.setLabel(orientationName(core::Settings::instance().orientation()));
+    orient_.onClick([this] {
+        stepOrientation();
+        orient_.setLabel(orientationName(core::Settings::instance().orientation()));
+    });
+    screen_.add(&orient_);
+
+    // 4. Clear screen: the ghosting the user means is on the screen underneath,
     // so close this page and let that repaint be the clean one. The pop queues
     // a fast full-frame refresh (RefreshHint::Page); the pending full clear
     // turns that same flush into a clean full refresh, so it is still one.
-    y = rowY(2);
     clear_.setFont(font);
     clear_.setLabel(tr(QS_CLEAR_SCREEN));
-    clear_.setBounds({left, y, fullW, rowH});
     clear_.onClick([this] {
         core::DisplayManager::instance().requestFullClear();
         if (ctx_.pop) ctx_.pop();
     });
     screen_.add(&clear_);
 
-    // 4. Battery and clock, kept current by onTick.
-    y = rowY(3);
+    // 5. Battery and clock, kept current by onTick.
     status_.setFont(font);
     status_.setAlign(ui::Label::Align::Center);
-    status_.setBounds({left, y, fullW, rowH});
     screen_.add(&status_);
 
-    // 5. 설정: close this page first, so Back from 설정 returns to the screen
+    // 6. 설정: close this page first, so Back from 설정 returns to the screen
     // the user pulled down from. Both are queued; on the next tick the kernel
     // replaces this page with 설정, leaving the screen beneath paused.
-    y = rowY(4);
     settings_.setFont(font);
     settings_.setLabel(tr(APP_SETTINGS));
-    settings_.setBounds({left, y, fullW, rowH});
     settings_.onClick([this] {
         if (!ctx_.pop || !ctx_.push) return;
         ctx_.pop();
@@ -159,6 +132,73 @@ void QuickSettingsApp::onCreate(const AppContext& ctx)
     refreshWifi(true);
     refreshStatus();
     next_status_us_ = hal::sys::nowUs() + kStatusPeriodUs;
+}
+
+// Six rows in portrait; in landscape the first three on the left and the rest
+// on the right.
+void QuickSettingsApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+
+    const gfx::Font* font = ctx_.ui_font;
+    const bool have_font = font && font->valid();
+    auto textW = [&](const char* s) { return have_font ? font->measure(s) : 0; };
+
+    const int cols = m::isLandscape() ? 2 : 1;
+    const int rows = kRows / cols;
+    const int colW = (m::screenW() - 2 * m::kMargin - (cols - 1) * kColGap) / cols;
+
+    // Rows grow with the system font so a larger size still fits its text, but
+    // never past an equal share of the body, so all of them stay on screen.
+    const int top  = m::bodyTop();
+    const int lh   = have_font ? font->lineHeight() : 0;
+    const int fit  = (m::screenH() - m::kMargin - top - (rows - 1) * kGap) / rows;
+    const int rowH = std::min(std::max(kMinRowH, lh + kRowPad), fit);
+    auto row = [&](int i) {
+        return core::Rect{m::kMargin + (i / rows) * (colW + kColGap), top + (i % rows) * (rowH + kGap),
+                          colW, rowH};
+    };
+
+    // Brightness: the controls right-aligned. The value column is wide enough
+    // for "100%" in the current font.
+    core::Rect r = row(0);
+    const int plusX  = r.right() - kStepW;
+    const int valueW = std::max(96, textW("100%") + 16);
+    const int valueX = plusX - 4 - valueW;
+    const int minusX = valueX - 4 - kStepW;
+    const int nameW  = minusX - 8 - r.x;
+    bright_name_.setBounds({r.x, r.y, nameW, rowH});
+    bright_minus_.setBounds({minusX, r.y, kStepW, rowH});
+    bright_value_.setBounds({valueX, r.y, valueW, rowH});
+    bright_plus_.setBounds({plusX, r.y, kStepW, rowH});
+
+    // Wi-Fi: the state runs from just after the name up to the checkbox, so a
+    // network name gets all the room there is. The checkbox fills its whole
+    // rect white when it paints, so no label may reach under it.
+    r = row(1);
+    const int checkX    = r.right() - kCheckW;
+    const int wifiNameW = std::min(textW(tr(QS_WIFI)), nameW);
+    const int detailX   = r.x + wifiNameW + 16;
+    wifi_name_.setBounds({r.x, r.y, wifiNameW, rowH});
+    wifi_detail_.setBounds({detailX, r.y, checkX - 8 - detailX, rowH});
+    wifi_on_.setBounds({checkX, r.y, kCheckW, rowH});
+
+    // Orientation: the button fits the longest choice, so it keeps its size. If
+    // the name does not fit beside it, the button gets the row.
+    r = row(2);
+    int valW = 0;
+    for (core::OrientationSetting v : kOrientationChoices) valW = std::max(valW, textW(orientationName(v)));
+    valW = std::max(2 * kStepW + valueW + 8, valW + 24);
+    const int orientNameW = textW(tr(ORIENT_TITLE));
+    const bool both = orientNameW + 16 + valW <= colW;
+    orient_name_.setVisible(both);
+    orient_name_.setBounds({r.x, r.y, orientNameW, rowH});
+    orient_.setBounds(both ? core::Rect{r.right() - valW, r.y, valW, rowH} : r);
+
+    clear_.setBounds(row(3));
+    status_.setBounds(row(4));
+    settings_.setBounds(row(5));
 }
 
 void QuickSettingsApp::onTick()

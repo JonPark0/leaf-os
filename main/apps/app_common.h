@@ -11,6 +11,7 @@
 #include "geometry.h"
 #include "i18n.h"
 #include "metrics.h"
+#include "settings.h"
 #include "status_bar.h"
 #include "widgets/button.h"
 
@@ -27,6 +28,18 @@ inline void makeBackButton(ui::Button& btn, const AppContext& ctx, const char* l
     btn.setBounds(ui::metrics::backButton());
     btn.onClick([ctx] { if (ctx.pop) ctx.pop(); });
 }
+
+// The screen orientation setting (quick settings, 화면).
+// Hands the saved value to the kernel, which turns the screen on its next tick.
+void applyOrientationSetting();
+// Saves and applies the next choice.
+void stepOrientation();
+const char* orientationName(core::OrientationSetting v);
+inline constexpr core::OrientationSetting kOrientationChoices[] = {
+    core::OrientationSetting::Portrait,
+    core::OrientationSetting::Landscape,
+    core::OrientationSetting::LandscapeFlipped,
+};
 
 inline int bodyTop() { return ui::metrics::bodyTop(); }
 

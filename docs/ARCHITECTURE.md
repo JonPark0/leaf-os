@@ -131,7 +131,8 @@ and FT6336G touch all verified end-to-end. Findings:
   pack reads fb.pixel(ux = ry, uy = (RAM_W-1) - rx)
   ```
 
-  The UI works in **portrait 480 x 800**; `flush()` transposes+inverts to RAM
+  The UI works in the turned screen, **480 x 800 portrait** by default
+  (`core/orientation.h`); `flush()` maps it to the panel and transposes+inverts to RAM
   landscape 800 x 480.
 
 ## Framebuffer plan (`core/framebuffer`)

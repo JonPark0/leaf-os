@@ -46,8 +46,12 @@ The status bar shows the time, the brightness, Wi-Fi and the battery.
 Taps keep working everywhere. 설정 → 제스처 / Gestures turns both off. The
 [design note](design/gestures.md) has the exact rules.
 
-**Quick settings** has the brightness, Wi-Fi on or off, 화면 지우기 / Clear
-screen, the battery and time, and a way into 설정.
+**Quick settings** has the brightness, Wi-Fi on or off, 화면 방향 / Orientation,
+화면 지우기 / Clear screen, the battery and time, and a way into 설정.
+
+Orientation steps through portrait, landscape (the device's right edge up) and
+landscape flipped (its left edge up). Home, quick settings and the lists turn;
+other screens, the reader and the Lua apps stay in portrait for now.
 
 ## Books and the reader
 

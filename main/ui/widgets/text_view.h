@@ -36,6 +36,9 @@ public:
     void draw(core::Framebuffer& fb) override;
     bool onTouch(int x, int y, TouchPhase phase) override;
 
+protected:
+    void onResized(core::Rect old) override;
+
 private:
     static constexpr int kInset = 12;
     static constexpr int kSwipePx = 48;

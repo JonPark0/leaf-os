@@ -72,7 +72,10 @@ its own language.
   words and `GitHub`; words that do not fit move into `More`.
 - Device pane: the 480 x 800 screen with the side keys as the words `A` and
   `B` where the real keys sit, `Keys` for the keyboard and gesture hints, and
-  loading, errors and power-off in place of the screen.
+  loading, errors and power-off in place of the screen. `Rotate`
+  turns the drawn device (portrait, its right edge up, its left edge up) and
+  reports that pose to the motion sensor; what the firmware shows is its own
+  setting.
 - Files pane: the SD card as a file list (folders first, dot-files hidden
   unless asked): `Upload` and drops into the folder shown, `Download`,
   `Rename`, `Delete` (asks first; folders go with their contents), `New
@@ -82,7 +85,7 @@ its own language.
 - Console pane: the firmware's log lines (its serial output), `Copy`,
   `Clear`, `Hide`; splitters between the panes.
 - Motion pane: a tilt pad (drag the dot, or the arrow keys), `Flat`,
-  `Upright`, `Shake`, `Use Device Motion` on a phone, the six readings, and
+  `Upright` (as the device is drawn), `Shake`, `Use Device Motion` on a phone, the six readings, and
   the `Battery` slider with `Full` · `Low` · `Empty`.
 - The device frame shows the status LED beside the screen and a microphone
   word with its level while the firmware listens; `Sound` in the toolbar

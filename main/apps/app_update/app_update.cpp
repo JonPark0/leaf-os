@@ -29,10 +29,10 @@ void UpdateApp::onCreate(const AppContext& ctx)
     setupPage(ctx, tr(SET_UPDATE), TitleStyle::CenteredWide);
 
     const int lh = ctx.ui_font ? ctx.ui_font->lineHeight() : 30;
-    const int btn_y = ui::metrics::kScreenH - 64 - 3 * lh - 40;
+    const int btn_y = ui::metrics::screenH() - 64 - 3 * lh - 40;
     body_.setFont(ctx.ui_font);
     body_.setGapPercent(100);
-    body_.setBounds({0, bodyTop(), ui::metrics::kScreenW, btn_y - bodyTop() - 12});
+    body_.setBounds({0, bodyTop(), ui::metrics::screenW(), btn_y - bodyTop() - 12});
     screen_.add(&body_);
 
     button_.setFont(ctx.ui_font);

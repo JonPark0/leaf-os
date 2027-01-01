@@ -45,7 +45,6 @@ void Kernel::setUiFont(const gfx::Font* f)
 {
     ui_font_ = f;
     status_bar_.setFont(f);
-    status_bar_.setBounds({0, 0, Framebuffer::kW, ui::StatusBar::kHeight});
 }
 
 // --- app stack --------------------------------------------------------------
@@ -54,6 +53,38 @@ void Kernel::attachOverlay()
 {
     ui::Screen* s = activeScreen();
     if (s) s->setOverlay(&status_bar_);
+    // After the switch: the bar repaints on the screen it was attached to,
+    // which may be the one of an app that is gone.
+    status_bar_.setBounds({0, 0, screenW(), ui::StatusBar::kHeight});
+}
+
+bool Kernel::turnFor(const apps::App* app)
+{
+    const Orientation o = app->supportsLandscape() ? wanted_ : Orientation::Portrait;
+    if (o == orientation()) return false;
+    DisplayManager::instance().beginTurn(o);
+    turning_ = true;
+    gesture_.reset();   // what it held has the old coordinates
+    ESP_LOGI(TAG, "screen %dx%d", screenW(), screenH());
+    return true;
+}
+
+void Kernel::layOut(apps::App* app)
+{
+    if (app->laid_out_w_ == screenW()) return;
+    app->laid_out_w_ = screenW();
+    app->onLayout();
+    if (app->screen()) app->screen()->warnOutside(app->meta().id);
+}
+
+void Kernel::applyOrientation()
+{
+    if (stack_.empty() || was_down_) return;
+    apps::App* app = stack_.back();
+    if (!turnFor(app)) return;
+    layOut(app);
+    attachOverlay();
+    if (app->screen()) app->screen()->invalidateAll();
 }
 
 apps::AppContext Kernel::makeContext()
@@ -73,7 +104,9 @@ void Kernel::setRootApp(apps::App* root)
     for (auto* a : stack_) { a->onPause(); a->onDestroy(); delete a; }
     stack_.clear();
     if (root == nullptr) return;
+    turnFor(root);
     root->onCreate(makeContext());
+    layOut(root);
     root->onResume();
     stack_.push_back(root);
     attachOverlay();
@@ -125,7 +158,9 @@ void Kernel::doPush(apps::App* child, bool pause_below)
 {
     if (child == nullptr) return;
     if (pause_below && !stack_.empty()) stack_.back()->onPause();
+    turnFor(child);
     child->onCreate(makeContext());
+    layOut(child);
     child->onResume();
     stack_.push_back(child);
     attachOverlay();
@@ -142,7 +177,11 @@ void Kernel::doPop(bool resume_below)
     top->onPause();
     top->onDestroy();
     delete top;
-    if (resume_below) stack_.back()->onResume();
+    if (resume_below) {
+        turnFor(stack_.back());
+        layOut(stack_.back());
+        stack_.back()->onResume();
+    }
     attachOverlay();
     if (stack_.back()->screen()) stack_.back()->screen()->invalidateAll();
     DisplayManager::instance().invalidateAll(RefreshHint::Page);  // fast full-frame
@@ -161,6 +200,8 @@ void Kernel::doGoHome()
         a->onDestroy();
         delete a;
     }
+    turnFor(stack_.back());
+    layOut(stack_.back());
     stack_.back()->onResume();
     attachOverlay();
     if (stack_.back()->screen()) stack_.back()->screen()->invalidateAll();
@@ -216,6 +257,7 @@ void Kernel::stepInput()
 
     const int64_t t = hal::sys::nowUs();
     processNav();  // apply any queued push/pop before touching the stack
+    applyOrientation();
     ui::Screen* scr = activeScreen();
     apps::App* app = stack_.empty() ? nullptr : stack_.back();
     bool activity = false;
@@ -239,7 +281,15 @@ void Kernel::stepInput()
     // --- touch -> Down / Move / Up -> system gestures -> screen ---
     const int tn = hal::touch::read(tpts, 2);
     const bool down = tn > 0;
-    if (scr && (down || was_down_)) {
+    for (int i = 0; i < tn; ++i) {   // the controller reports the portrait panel
+        const Point p = fromPanel(orientation(), tpts[i].x, tpts[i].y);
+        tpts[i].x = p.x;
+        tpts[i].y = p.y;
+    }
+    // A touch that starts before the panel shows a turned screen is aimed at the
+    // old one. Ignore it to its end.
+    if (down && !was_down_) swallow_ = !dm.turnShown();
+    if (scr && !swallow_ && (down || was_down_)) {
         const ui::TouchPhase phase = !was_down_ ? ui::TouchPhase::Down
                                    : down       ? ui::TouchPhase::Move
                                                 : ui::TouchPhase::Up;
@@ -249,7 +299,7 @@ void Kernel::stepInput()
             // while the status bar shows (the reader's full-screen mode hides it).
             gesture_.setEnabled(Settings::instance().gesturesEnabled());
             gesture_.setZones(status_bar_.visible() ? ui::StatusBar::kHeight : 0,
-                              Framebuffer::kH);
+                              screenH());
             touch_screen_ = scr;
         } else if (scr != touch_screen_) {
             // The screen changed under the finger (an app closed itself, the
@@ -284,6 +334,10 @@ void Kernel::stepInput()
     status_bar_.tick();
 
     if (scr) scr->paint(dm.fb());
+    if (turning_) {
+        turning_ = false;
+        dm.endTurn();
+    }
 
     input_held_ = down || hal::keys::isDown(hal::keys::kA) ||
                   hal::keys::isDown(hal::keys::kB);

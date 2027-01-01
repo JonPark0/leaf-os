@@ -18,7 +18,6 @@ void AboutApp::onCreate(const AppContext& ctx)
 
     body_.setFont(ctx.ui_font);
     body_.setAlign(ui::TextView::Align::Center);
-    body_.setBounds({0, bodyTop() + 8, ui::metrics::kScreenW, ui::metrics::kScreenH - bodyTop() - 8});
     body_.setLines({
         "LEAF OS",
         "Lightweight/Lua EPD Application Framework",
@@ -47,6 +46,12 @@ void AboutApp::onCreate(const AppContext& ctx)
         tr(ABOUT_OSS_NOTE),
     });
     screen_.add(&body_);
+}
+
+void AboutApp::onLayout()
+{
+    PageApp::onLayout();
+    body_.setBounds({0, bodyTop() + 8, ui::metrics::screenW(), ui::metrics::screenH() - bodyTop() - 8});
 }
 
 }  // namespace apps

@@ -9,8 +9,11 @@
  *       FooApp() : PageApp("foo") {}
  *       void onCreate(const AppContext& ctx) override {
  *           setupPage(ctx, tr(FOO_TITLE));   // first: also runs App::onCreate
- *           list_.setBounds(ui::metrics::body());
  *           screen_.add(&list_);
+ *       }
+ *       void onLayout() override {
+ *           PageApp::onLayout();             // the header
+ *           list_.setBounds(ui::metrics::body());
  *       }
  *   };
  *
@@ -33,6 +36,9 @@ class PageApp : public App {
 public:
     ui::Screen* screen() override { return &screen_; }
     const AppMeta& meta() const override { return meta_; }
+
+    // Places the back button and the title. A subclass calls it first.
+    void onLayout() override;
 
 protected:
     enum class TitleStyle {
@@ -59,7 +65,7 @@ protected:
 
 private:
     AppMeta meta_;
-    bool has_title_ = true;
+    TitleStyle style_ = TitleStyle::Centered;
 };
 
 }  // namespace apps

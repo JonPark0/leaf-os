@@ -67,3 +67,7 @@ callouts:
   warning:
     title: Warning
     color: red
+
+# Working plans, not pages of the site.
+exclude:
+  - superpowers/

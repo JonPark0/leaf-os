@@ -581,15 +581,33 @@ html.lo-resizing { user-select: none; -webkit-user-select: none; }
 /* The screen and its two keys. --scale (CSS px per panel pixel) comes from
  * leaf.js. --kw is the width of the key column; an equal space on the left
  * keeps the screen itself centred, unless the width is too tight for it. */
-.lo-unit {
+.lo-turn {
   --kw: var(--row);
   --u: calc(var(--scale, .5) * 1px);
+}
+.lo-unit {
   display: flex;
   align-items: flex-start;
   gap: var(--s);
   padding-left: calc(var(--kw) + var(--s));
 }
 .lo-unit.is-tight { padding-left: 0; }
+
+/* Turned (the Rotate word): the whole device turns about its centre, inside a
+ * box with its turned size (the screen's 1 px edge is the 2px). */
+.lo-turn.is-ccw,
+.lo-turn.is-cw {
+  position: relative;
+  width: calc(800 * var(--u) + 2px);
+  height: calc(480 * var(--u) + 2px + 2 * (var(--kw) + var(--s)));
+}
+.lo-turn.is-turned-tight { height: calc(480 * var(--u) + 2px + var(--kw) + var(--s)); }
+.lo-turn.is-ccw > .lo-unit,
+.lo-turn.is-cw > .lo-unit { position: absolute; left: 50%; top: 50%; }
+.lo-turn.is-ccw > .lo-unit { transform: translate(-50%, -50%) rotate(-90deg); }
+.lo-turn.is-cw > .lo-unit { transform: translate(-50%, -50%) rotate(90deg); }
+.lo-turn.is-ccw .lo-key { transform: rotate(90deg); }
+.lo-turn.is-cw .lo-key { transform: rotate(-90deg); }
 
 .lo-screen {
   position: relative;
@@ -794,7 +812,7 @@ html.lo-resizing { user-select: none; -webkit-user-select: none; }
 
 /* ---- touch ---------------------------------------------------------------------- */
 @media (any-pointer: coarse) {
-  .lo-unit { --kw: var(--hit); }
+  .lo-turn { --kw: var(--hit); }
   .lo-files li { min-height: var(--hit); }
 }
 
