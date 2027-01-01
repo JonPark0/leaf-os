@@ -50,8 +50,8 @@ Taps keep working everywhere. 설정 → 제스처 / Gestures turns both off. Th
 화면 지우기 / Clear screen, the battery and time, and a way into 설정.
 
 Orientation steps through portrait, landscape (the device's right edge up) and
-landscape flipped (its left edge up). Home, quick settings and the lists turn;
-other screens, the reader and the Lua apps stay in portrait for now.
+landscape flipped (its left edge up). 설정 → 화면 / 글꼴 has it too. Every system
+screen turns; the reader and the Lua apps stay in portrait for now.
 
 ## Books and the reader
 
@@ -106,7 +106,7 @@ Apps from elsewhere go in `/sd/apps/<id>/` by hand; see the
 
 | Page | Holds |
 |---|---|
-| 화면 / 글꼴 · Display & Fonts | brightness; system font and size; reader font and size; touch padding; the battery and brightness gauges in the status bar; restore defaults |
+| 화면 / 글꼴 · Display & Fonts | brightness; system font and size; reader font and size; touch padding; orientation; the battery and brightness gauges in the status bar; restore defaults |
 | 제스처 · Gestures | the pull-down and swipe-up, on or off |
 | Wi-Fi | scan, join, forget, Wi-Fi on or off. Joined networks are remembered on the card, and when the last one is out of reach the strongest remembered network in range is joined on its own |
 | 시간 설정 · Date & Time | set the clock, or NTP sync over Wi-Fi |

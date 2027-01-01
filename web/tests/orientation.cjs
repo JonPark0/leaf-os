@@ -99,11 +99,16 @@ class Device {
       await d.waitLog(/UI font: /, 0, 30000);
       await d.waitLog(/home ready/, 0, 30000);
     }
-    for (d.drawn = 0; d.drawn < drawn; ++d.drawn) await d.page.click('#rotate');
+    await d.draw(drawn);
     d.setting = orient || 0;
     await pause(500);
     await d.sync();
     return d;
+  }
+
+  // Have a freshly loaded page draw the device turned.
+  async draw(how) {
+    for (this.drawn = 0; this.drawn < how; ++this.drawn) await this.page.click('#rotate');
   }
 
   // An app that does not turn stays in portrait whatever the setting.
@@ -215,6 +220,39 @@ const quick = d => d.opens('quick', () => d.swipe(d.w / 2, 10, d.w / 2, 200));
 const settings = d => d.opens('settings', () => d.tile(SETTINGS));
 const page = (id, row) => async d => { await settings(d); await d.opens(id, () => d.row(row)); };
 
+const wide = d => d.w > d.h;
+// The store's list and the list of networks start lower than the others.
+const storeDetail = async d => {
+  await d.opens('store', () => d.tile(STORE));
+  await pause(700);
+  await d.opens('store_detail', () => d.row(0, BODY_TOP + rowH - 26 + 16));
+};
+const hwtest = async d => {
+  await page('sysinfo', 5)(d);
+  await d.opens('hwtest', () => (wide(d) ? d.tap(600, BODY_TOP + 8 + 2 * 68 + 28)
+                                         : d.tap(240, BODY_TOP + 372 + 2 * 68 + 28)));
+};
+// The password page of the second network, once the scan is done. The networks
+// are open, and only a saved one has the page: the first tap joins it.
+const password = async d => {
+  const from = await d.mark();
+  await page('wifi', 2)(d);
+  await d.waitLog(/\d+ networks/, from);
+  for (let i = 0; i < 2; ++i) {
+    await pause(400);
+    await d.row(1, wide(d) ? STATUS_H + 106 : BODY_TOP + 138);
+  }
+  await pause(400);
+};
+// The sound meter asks for the microphone the first time.
+const micQuestion = async d => {
+  const from = await d.mark();
+  await d.tile(wide(d) ? 8 : 9);
+  await d.waitLog(/push 'micask'/, from);
+  await d.sync();
+  await pause(400);
+};
+
 // name, how to reach it from home, and whether it turns to landscape.
 const SCREENS = [
   ['home', async () => {}, true],
@@ -223,14 +261,18 @@ const SCREENS = [
   ['books', d => d.opens('reader', () => d.tile(BOOKS)), true],
   ['files', d => d.opens('files', () => d.tile(FILES)), true],
   ['store', async d => { await d.opens('store', () => d.tile(STORE)); await pause(700); }, true],
-  ['display', page('display', 0), false],
-  ['wifi', page('wifi', 2), false],
-  ['time', page('time', 3), false],
+  ['store_detail', storeDetail, false],
+  ['display', page('display', 0), true],
+  ['wifi', async d => { await page('wifi', 2)(d); await pause(1500); }, false],
+  ['password', password, false],
+  ['time', page('time', 3), true],
   ['language', page('language', 4), true],
   ['sysinfo', page('sysinfo', 5), false],
+  ['hwtest', hwtest, false],
   ['power', page('power', 6), false],
   ['update', page('update', 7), false],
   ['about', page('about', 8), true],
+  ['micask', micQuestion, false],
 ];
 
 // --- the run -------------------------------------------------------------------
@@ -261,8 +303,9 @@ async function walk(browser, url, { setting, drawn }) {
       await d.page.reload();
       await d.waitLog(/home ready/, 0, 30000);
       d.errors = [];
-      await d.sync();
+      await d.draw(drawn);
       await pause(500);
+      await d.sync();
     }
   }
   await d.context.close();

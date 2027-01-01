@@ -17,6 +17,9 @@ namespace {
 using namespace core::i18n;
 
 constexpr int kReadSizes[] = {16, 20, 22, 24, 28, 32};
+// By DisplayApp::Row.
+constexpr Msg kRowMsg[] = {DISP_BRIGHTNESS, DISP_UI_FAMILY, DISP_UI_SIZE, DISP_READ_FAMILY,
+                           DISP_READ_SIZE};
 constexpr int kDefaultBright  = 60;
 constexpr int kDefaultUiSize   = 22;
 constexpr int kDefaultReadSize = 22;
@@ -94,68 +97,123 @@ void DisplayApp::onCreate(const AppContext& ctx)
     rescan();
     setupPage(ctx, tr(SET_DISPLAY));
 
-    static const Msg kRowMsg[kRowCount] = {
-        DISP_BRIGHTNESS, DISP_UI_FAMILY, DISP_UI_SIZE, DISP_READ_FAMILY, DISP_READ_SIZE};
-
-    const int top = bodyTop();
-    const int rowH = 64, gap = 12;
     for (int r = 0; r < kRowCount; ++r) {
-        const int y = top + r * (rowH + gap);
-
         name_[r].setFont(ctx.ui_font);
         name_[r].setText(tr(kRowMsg[r]));
-        name_[r].setBounds({16, y, 130, rowH});
         name_[r].setAlign(ui::Label::Align::Left);
         screen_.add(&name_[r]);
 
         minus_[r].setFont(ctx.ui_font);
         minus_[r].setLabel("-");
-        minus_[r].setBounds({150, y, 60, rowH});
         minus_[r].onClick([this, r] { bump(r, -1); });
         screen_.add(&minus_[r]);
 
         value_[r].setFont(ctx.ui_font);
-        value_[r].setBounds({214, y, 130, rowH});
         value_[r].setAlign(ui::Label::Align::Center);
         screen_.add(&value_[r]);
 
         plus_[r].setFont(ctx.ui_font);
         plus_[r].setLabel("+");
-        plus_[r].setBounds({348, y, 60, rowH});
         plus_[r].onClick([this, r] { bump(r, +1); });
         screen_.add(&plus_[r]);
     }
 
-    const int py = top + kRowCount * (rowH + gap);
     pad_name_.setFont(ctx.ui_font);
     pad_name_.setText(tr(DISP_TOUCH_PAD));
-    pad_name_.setBounds({16, py, 300, rowH});
     pad_name_.setAlign(ui::Label::Align::Left);
     screen_.add(&pad_name_);
 
     pad_.setFont(ctx.ui_font);
     pad_.setChecked(currentRowPad());
-    pad_.setBounds({330, py, 130, rowH});
     pad_.onToggle([](bool on) {
         core::Settings::instance().setUiRowPad(on);
         ui::ListView::setGlobalRowPadding(on ? 12 : 0);
     });
     screen_.add(&pad_);
 
-    const int by = py + (rowH + gap) + 4;
+    orient_name_.setFont(ctx.ui_font);
+    orient_name_.setText(tr(ORIENT_TITLE));
+    orient_name_.setAlign(ui::Label::Align::Left);
+    screen_.add(&orient_name_);
+
+    orient_.setFont(ctx.ui_font);
+    orient_.onClick([this] { stepOrientation(); refresh(); });
+    screen_.add(&orient_);
+
     defaults_.setFont(ctx.ui_font);
     defaults_.setLabel(tr(DISP_RESTORE));
-    defaults_.setBounds({16, by, 200, 52});
     defaults_.onClick([this] { applyDefaults(); });
     screen_.add(&defaults_);
 
     note_.setFont(ctx.ui_font);
     note_.setText(tr(DISP_RESTART_NOTE));
-    note_.setBounds({16, by + 64, 448, 30});
     note_.setAlign(ui::Label::Align::Left);
     screen_.add(&note_);
 
     refresh();
+}
+
+// One column in portrait. In landscape two of four rows: brightness, the system
+// font and the orientation on the left, the reader font and the rest on the
+// right, and the note below both.
+void DisplayApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    constexpr int kNoteH = 30;
+    const int top = bodyTop();
+
+    if (!m::isLandscape()) {
+        constexpr int kRowH = 64, kGap = 12;
+        auto rowY = [&](int i) { return top + i * (kRowH + kGap); };
+        for (int r = 0; r < kRowCount; ++r) {
+            name_[r].setBounds({16, rowY(r), 130, kRowH});
+            minus_[r].setBounds({150, rowY(r), 60, kRowH});
+            value_[r].setBounds({214, rowY(r), 130, kRowH});
+            plus_[r].setBounds({348, rowY(r), 60, kRowH});
+        }
+        pad_name_.setBounds({16, rowY(kRowCount), 300, kRowH});
+        pad_.setBounds({330, rowY(kRowCount), 130, kRowH});
+        orient_name_.setBounds({16, rowY(kRowCount + 1), 130, kRowH});
+        orient_.setBounds({150, rowY(kRowCount + 1), 258, kRowH});
+        const int by = rowY(kRowCount + 2) + 4;
+        defaults_.setBounds({16, by, 200, 52});
+        note_.setBounds({16, by + 64, 448, kNoteH});
+        return;
+    }
+
+    constexpr int kRows = 4, kGap = 10, kColGap = 24, kStepW = 48, kMinValueW = 88;
+    const int colW = (m::screenW() - 2 * m::kMargin - kColGap) / 2;
+    const int noteY = m::screenH() - m::kMargin / 2 - kNoteH;
+    const int rowH = std::clamp((noteY - top) / kRows - kGap, 48, 64);
+    auto cell = [&](int col, int row) {
+        return core::Rect{m::kMargin + col * (colW + kColGap), top + row * (rowH + kGap), colW, rowH};
+    };
+    // The names get the room they need, the values the rest.
+    int nameW = 0;
+    if (const gfx::Font* font = ctx_.ui_font; font && font->valid()) {
+        for (Msg msg : kRowMsg) nameW = std::max(nameW, font->measure(tr(msg)));
+        nameW = std::max(nameW, font->measure(tr(ORIENT_TITLE)));
+    }
+    nameW = std::clamp(nameW + 8, 120, colW - 2 * kStepW - kMinValueW - 8);
+    auto name = [&](const core::Rect& c) { return core::Rect{c.x, c.y, nameW, c.h}; };
+    auto controls = [&](const core::Rect& c) { return core::Rect{c.x + nameW, c.y, c.w - nameW, c.h}; };
+
+    const core::Rect cells[kRowCount] = {cell(0, 0), cell(0, 1), cell(0, 2), cell(1, 0), cell(1, 1)};
+    for (int r = 0; r < kRowCount; ++r) {
+        const core::Rect c = controls(cells[r]);
+        name_[r].setBounds(name(cells[r]));
+        minus_[r].setBounds({c.x, c.y, kStepW, c.h});
+        value_[r].setBounds({c.x + kStepW + 4, c.y, c.w - 2 * kStepW - 8, c.h});
+        plus_[r].setBounds({c.right() - kStepW, c.y, kStepW, c.h});
+    }
+    orient_name_.setBounds(name(cell(0, 3)));
+    orient_.setBounds(controls(cell(0, 3)));
+    const core::Rect p = cell(1, 2);
+    pad_name_.setBounds({p.x, p.y, p.w - 88, p.h});
+    pad_.setBounds({p.right() - 80, p.y, 80, p.h});
+    defaults_.setBounds(cell(1, 3));
+    note_.setBounds({m::kMargin, noteY, m::screenW() - 2 * m::kMargin, kNoteH});
 }
 
 // Cycle a family setting through the faces present for the script. `get`/`set`
@@ -235,6 +293,8 @@ void DisplayApp::refresh()
     value_[kReadFamily].setText(familyLabel(st.readFontFamily()));
     std::snprintf(b, sizeof(b), "%dpx", st.readFontSize());
     value_[kReadSize].setText(b);
+
+    orient_.setLabel(orientationName(st.orientation()));
 }
 
 }  // namespace apps

@@ -17,6 +17,8 @@ class TimeApp : public PageApp {
 public:
     TimeApp() : PageApp("time") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
     void onTick() override;
 

@@ -53,45 +53,34 @@ void TimeApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(SET_TIME));
 
-    const int top = bodyTop();
-    const int rowH = 64, gap = 10;
     for (int f = 0; f < kFieldCount; ++f) {
-        const int y = top + f * (rowH + gap);
-
         name_[f].setFont(ctx.ui_font);
         name_[f].setText(fieldName(f));
-        name_[f].setBounds({24, y, 60, rowH});
         name_[f].setAlign(ui::Label::Align::Left);
         screen_.add(&name_[f]);
 
         minus_[f].setFont(ctx.ui_font);
         minus_[f].setLabel("-");   // ASCII: the font has no U+2212 minus sign
-        minus_[f].setBounds({96, y, 72, rowH});
         minus_[f].onClick([this, f] { bump(f, -1); });
         screen_.add(&minus_[f]);
 
         value_[f].setFont(ctx.ui_font);
-        value_[f].setBounds({176, y, 128, rowH});
         value_[f].setAlign(ui::Label::Align::Center);
         screen_.add(&value_[f]);
 
         plus_[f].setFont(ctx.ui_font);
         plus_[f].setLabel("+");
-        plus_[f].setBounds({312, y, 72, rowH});
         plus_[f].onClick([this, f] { bump(f, +1); });
         screen_.add(&plus_[f]);
     }
 
-    const int by = top + kFieldCount * (rowH + gap) + 8;
     save_.setFont(ctx.ui_font);
     save_.setLabel(tr(SAVE));
-    save_.setBounds({24, by, 160, 52});
     save_.onClick([this] { save(); });
     screen_.add(&save_);
 
     ntp_.setFont(ctx.ui_font);
     ntp_.setLabel(tr(TIME_NTP));
-    ntp_.setBounds({200, by, 184, 52});
     ntp_.onClick([this] {
         if (!hal::wifi::connected()) {
             status_.setText("");
@@ -106,16 +95,49 @@ void TimeApp::onCreate(const AppContext& ctx)
     });
 
     status_.setFont(ctx.ui_font);
-    status_.setBounds({24, by + 64, 432, 30});
     status_.setAlign(ui::Label::Align::Left);
     screen_.add(&status_);
 
     status2_.setFont(ctx.ui_font);
-    status2_.setBounds({24, by + 96, 432, 30});
     status2_.setAlign(ui::Label::Align::Left);
     screen_.add(&status2_);
 
     loadFromRtc();
+}
+
+// One column in portrait. In landscape the date on the left, the time and the
+// buttons on the right, and the two status lines below both.
+void TimeApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    constexpr int kRowH = 64, kGap = 10, kButtonH = 52, kLeft = 24;
+    const bool wide = m::isLandscape();
+    const int nameW = wide ? 72 : 60;
+    const int valueW = wide ? 104 : 128;
+    const int colW  = nameW + 12 + 72 + 8 + valueW + 8 + 72;
+    const int rows  = wide ? 3 : kFieldCount;
+    const int right = m::screenW() - kLeft - colW;      // the second column
+    const int top   = bodyTop();
+
+    for (int f = 0; f < kFieldCount; ++f) {
+        const int x = f < rows ? kLeft : right;
+        const int y = top + (f % rows) * (kRowH + kGap);
+        name_[f].setBounds({x, y, nameW, kRowH});
+        minus_[f].setBounds({x + nameW + 12, y, 72, kRowH});
+        value_[f].setBounds({x + nameW + 92, y, valueW, kRowH});
+        plus_[f].setBounds({x + colW - 72, y, 72, kRowH});
+    }
+
+    const int end = top + rows * (kRowH + kGap) + 8;     // below the fields
+    const int bx = wide ? right : kLeft;
+    const int by = wide ? top + 2 * (kRowH + kGap) + (kRowH - kButtonH) / 2 : end;
+    save_.setBounds({bx, by, 160, kButtonH});
+    ntp_.setBounds({bx + 176, by, colW - 176, kButtonH});
+
+    const int sy = wide ? end : end + 64;
+    status_.setBounds({kLeft, sy, m::screenW() - 2 * kLeft, 30});
+    status2_.setBounds({kLeft, sy + 32, m::screenW() - 2 * kLeft, 30});
 }
 
 void TimeApp::onTick()
