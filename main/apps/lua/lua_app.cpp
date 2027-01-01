@@ -20,6 +20,7 @@
 #include "i18n.h"
 #include "iconset.h"
 #include "lua_bindings.h"
+#include "metrics.h"
 
 namespace apps {
 namespace {
@@ -233,7 +234,6 @@ void LuaApp::onCreate(const AppContext& ctx)
     App::onCreate(ctx);
     screen_.setBackground(core::kWhite);
 
-    view_.setBounds({0, 0, core::screenW(), core::screenH()});
     screen_.add(&view_);
 
     makeBackButton(back_, ctx);
@@ -273,6 +273,12 @@ void LuaApp::onCreate(const AppContext& ctx)
     armDeadline();
     if (luaL_loadfilex(L_, path.c_str(), "t") != LUA_OK) { fail("load"); return; }
     if (lua_pcall(L_, 0, 0, 0) != LUA_OK) { fail("run"); return; }
+}
+
+void LuaApp::onLayout()
+{
+    view_.setBounds({0, 0, core::screenW(), core::screenH()});
+    back_.setBounds(ui::metrics::backButton());
 }
 
 void LuaApp::onResume()

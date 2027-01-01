@@ -83,6 +83,14 @@ TEST(manifest_uses)
     EXPECT_TRUE(!validUseName(std::string(17, 'a')));
 }
 
+TEST(manifest_rotate)
+{
+    EXPECT_TRUE(parseManifest("rotate = yes\n").rotate);
+    EXPECT_TRUE(parseManifest("rotate = YES\n").rotate);
+    for (const char* text : {"rotate = no\n", "rotate =\n", "rotate = 1\n", "name = x\n"})
+        EXPECT_TRUE(!parseManifest(text).rotate);
+}
+
 TEST(manifest_defaults)
 {
     const AppManifest m = parseManifest("name = x\napi = zero\norder = -5\nversion = 1.0\n");
