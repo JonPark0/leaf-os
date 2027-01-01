@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "auto_orientation.h"
 #include "check.h"
 #include "framebuffer.h"
 #include "hal_sys.h"
@@ -111,4 +112,77 @@ TEST(framebuffer_turns_with_the_screen)
     fb.fillRect({900, 100, 50, 50}, kBlack);   // wholly outside: nothing drawn
     EXPECT_EQ(black(), 0);
     setOrientation(Orientation::Portrait);
+}
+
+// --- Auto ----------------------------------------------------------------------
+
+namespace {
+// Feeds a still device every 500 ms for `ms`, and returns the orientation then.
+struct Held {
+    AutoOrientation rule;
+    Orientation now = Orientation::Portrait;
+    int64_t t = 0;
+    Orientation feed(float ax, float ay, float az, int ms)
+    {
+        for (const int64_t end = t + ms; t <= end; t += 500) now = rule.feed(ax, ay, az, t, now);
+        return now;
+    }
+};
+}  // namespace
+
+TEST(auto_turns_after_a_second)
+{
+    Held h;
+    EXPECT_TRUE(h.feed(9.8f, 0, 0, 500) == Orientation::Portrait);    // at 0 and 500 ms
+    EXPECT_TRUE(h.feed(9.8f, 0, 0, 0) == Orientation::Landscape);     // at 1000 ms
+}
+
+TEST(auto_flipped)
+{
+    Held h;
+    EXPECT_TRUE(h.feed(-9.8f, 0, 0, 1000) == Orientation::LandscapeFlipped);
+}
+
+TEST(auto_back_to_portrait)
+{
+    Held h;
+    h.now = Orientation::Landscape;
+    EXPECT_TRUE(h.feed(0, -9.8f, 0, 1000) == Orientation::Portrait);
+}
+
+TEST(auto_flat_keeps)
+{
+    Held h;
+    h.now = Orientation::Landscape;
+    EXPECT_TRUE(h.feed(0, 0, 9.8f, 5000) == Orientation::Landscape);
+}
+
+TEST(auto_upside_down_keeps)
+{
+    for (Orientation o : kAll) {
+        Held h;
+        h.now = o;
+        EXPECT_TRUE(h.feed(0, 9.8f, 0, 5000) == o);
+    }
+}
+
+TEST(auto_diagonal_keeps)
+{
+    Held h;
+    EXPECT_TRUE(h.feed(6.0f, -6.0f, 0, 5000) == Orientation::Portrait);
+}
+
+TEST(auto_shaking_keeps)
+{
+    Held h;
+    for (int i = 0; i < 10; ++i) h.feed(i % 2 ? 9.8f : -9.8f, 0, 0, 0);
+    EXPECT_TRUE(h.now == Orientation::Portrait);
+}
+
+TEST(auto_starts_over_after_a_reset)
+{
+    Held h;
+    h.feed(9.8f, 0, 0, 500);
+    h.rule.reset();
+    EXPECT_TRUE(h.feed(9.8f, 0, 0, 500) == Orientation::Portrait);
 }
