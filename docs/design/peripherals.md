@@ -78,7 +78,8 @@ void sleep();
   the same axes: gx > 0 while the top edge turns towards the viewer, gy > 0
   while the right edge does, gz > 0 counter-clockwise as the viewer sees the
   screen (the browser's `rotationRate` with y flipped). The chip's mounting is
-  one table (`hal/sensor_math.h`), identity until the device shows otherwise.
+  one table (`hal/sensor_math.h`): z is flipped, as the device showed; x and y
+  are still to be checked on it.
 - The microphone level is on a dB scale (0 at -70 dBFS, 1000 at -10 dBFS):
   the PDM mic's output is low, and a log scale keeps both a quiet room and
   speech on the bar. It is computed the same way in the browser.
