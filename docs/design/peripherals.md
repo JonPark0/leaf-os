@@ -66,8 +66,10 @@ namespace hal::imu {
 struct Sample { float ax, ay, az; float gx, gy, gz; };   // m/s², deg/s, screen axes
 esp_err_t init();                           // loads the BMI270 config, then suspends it
 bool ready();
-bool read(Sample& out);                     // the first read wakes it (~50 ms)
-void sleep();
+bool read(Sample& out);                     // for the app in front; the first read wakes it (~50 ms)
+bool readAccel(float& ax, float& ay, float& az);   // for Auto orientation; the gyroscope stays off
+void release(User who);                     // User::App, User::Auto; off when neither uses it
+bool inUse(User who);
 }
 ```
 
@@ -78,8 +80,8 @@ void sleep();
   the same axes: gx > 0 while the top edge turns towards the viewer, gy > 0
   while the right edge does, gz > 0 counter-clockwise as the viewer sees the
   screen (the browser's `rotationRate` with y flipped). The chip's mounting is
-  one table (`hal/sensor_math.h`): z is flipped, as the device showed; x and y
-  are still to be checked on it.
+  one table (`hal/sensor_math.h`), from what a device showed: the chip's x points
+  down the screen, its y to the left and its z into the screen.
 - The microphone level is on a dB scale (0 at -70 dBFS, 1000 at -10 dBFS):
   the PDM mic's output is low, and a log scale keeps both a quiet room and
   speech on the bar. It is computed the same way in the browser.

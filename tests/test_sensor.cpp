@@ -128,6 +128,18 @@ TEST(bmi270_mount_reads_up_as_plus_z_when_face_up)
     EXPECT_TRUE(near(v[2], kGravity));
 }
 
+TEST(bmi270_mount_reads_up_as_minus_y_when_upright)
+{
+    // Upright in portrait the chip reads -1 g on its x (seen on a device).
+    uint8_t raw[12] = {};
+    le16(raw + 0, -4096);
+    float v[6];
+    decodeBmi270(raw, kBmi270Mount, v);
+    EXPECT_TRUE(near(v[0], 0));
+    EXPECT_TRUE(near(v[1], -kGravity));
+    EXPECT_TRUE(near(v[2], 0));
+}
+
 TEST(bmi270_mount_is_a_mirror_image)
 {
     // The chip's axes are right-handed and the screen's (y down, z out) are

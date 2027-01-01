@@ -13,7 +13,10 @@
  * the rule is applied in real space, so both readings are plain vectors.)
  *
  * init() loads Bosch's configuration program (~8 KB over I2C) and leaves the
- * sensor suspended; the first read() wakes it, sleep() suspends it again.
+ * sensor suspended. It has two users, both on the input task: the app in front
+ * (read(), both sensors) and the system's Auto orientation (readAccel(), the
+ * accelerometer alone). The first read of each wakes what it needs; the sensor
+ * is suspended once both have let go with release().
  */
 #pragma once
 
@@ -28,7 +31,11 @@ struct Sample {
 
 esp_err_t init();       // idempotent; ESP_ERR_NOT_FOUND without a BMI270
 bool ready();
-bool read(Sample& out);
-void sleep();
+
+enum class User { App, Auto };
+bool read(Sample& out);                            // User::App
+bool readAccel(float& ax, float& ay, float& az);   // User::Auto
+void release(User who);
+bool inUse(User who);   // has read (or tried to) since its last release
 
 }  // namespace hal::imu

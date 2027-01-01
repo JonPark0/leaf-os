@@ -425,14 +425,14 @@ void LuaApp::releaseDevices()
     if (led_on_)  { hal::led::off(); led_on_ = false; }
     if (tone_on_) { hal::buzzer::stop(); tone_on_ = false; }
     if (mic_on_)  { hal::mic::stop(); mic_on_ = false; }
-    if (imu_on_)  { hal::imu::sleep(); imu_on_ = false; }
+    if (imu_on_)  { hal::imu::release(hal::imu::User::App); imu_on_ = false; }
 }
 
 void LuaApp::idleDevices()
 {
     const int64_t now = hal::sys::nowUs();
     if (mic_on_ && now - mic_last_us_ > kIdleUs) { hal::mic::stop(); mic_on_ = false; }
-    if (imu_on_ && now - imu_last_us_ > kIdleUs) { hal::imu::sleep(); imu_on_ = false; }
+    if (imu_on_ && now - imu_last_us_ > kIdleUs) { hal::imu::release(hal::imu::User::App); imu_on_ = false; }
 }
 
 void LuaApp::onSystemChanged()
