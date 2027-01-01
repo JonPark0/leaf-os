@@ -51,27 +51,32 @@ void PowerApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(PWR_TITLE));
 
-    const int x = 90, w = 300, h = 64;
-    int y = bodyTop() + 40;
-
     restart_.setFont(ctx.ui_font);
     restart_.setLabel(tr(PWR_RESTART));
-    restart_.setBounds({x, y, w, h});
     restart_.onClick([this] { tap(kRestart); });
     screen_.add(&restart_);
 
-    y += h + 28;
     shutdown_.setFont(ctx.ui_font);
     shutdown_.setLabel(tr(PWR_SHUTDOWN));
-    shutdown_.setBounds({x, y, w, h});
     shutdown_.onClick([this] { tap(kShutdown); });
     screen_.add(&shutdown_);
 
     hint_.setFont(ctx.ui_font);
     hint_.setText("");
-    hint_.setBounds({16, y + h + 24, 448, 30});
     hint_.setAlign(ui::Label::Align::Center);
     screen_.add(&hint_);
+}
+
+void PowerApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    constexpr int kW = 300, kH = 64;
+    const int x = (m::screenW() - kW) / 2;
+    const int y = bodyTop() + 40;
+    restart_.setBounds({x, y, kW, kH});
+    shutdown_.setBounds({x, y + kH + 28, kW, kH});
+    hint_.setBounds({m::kMargin, y + 2 * kH + 52, m::screenW() - 2 * m::kMargin, 30});
 }
 
 void PowerApp::disarm()

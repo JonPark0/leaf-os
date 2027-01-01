@@ -172,30 +172,49 @@ void StoreDetailApp::onCreate(const AppContext& ctx)
     const appstore::AppManifest& m = has_entry_ ? entry_.m : local_;
     setupPage(ctx, displayName(m), TitleStyle::CenteredWide);
 
-    const int lh = ctx.ui_font ? ctx.ui_font->lineHeight() : 30;
-    const int btn_y = ui::metrics::screenH() - 64 - 3 * lh - 40;
     body_.setFont(ctx.ui_font);
     body_.setGapPercent(100);
-    body_.setBounds({0, bodyTop(), ui::metrics::screenW(), btn_y - bodyTop() - 12});
     screen_.add(&body_);
 
     install_.setFont(ctx.ui_font);
-    install_.setBounds({24, btn_y, 204, 64});
     install_.onClick([this] { tapInstall(); });
     screen_.add(&install_);
 
     delete_.setFont(ctx.ui_font);
     delete_.setLabel(tr(DELETE));
-    delete_.setBounds({252, btn_y, 204, 64});
     delete_.onClick([this] { tapDelete(); });
     screen_.add(&delete_);
 
     hint_.setFont(ctx.ui_font);
-    hint_.setBounds({16, btn_y + 64 + 16, 448, lh + 8});
     hint_.setAlign(ui::Label::Align::Center);
     screen_.add(&hint_);
 
     refresh();
+}
+
+// The text with the buttons under it, or beside it in landscape, and the message line
+// across the bottom.
+void StoreDetailApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    const int lh  = ctx_.ui_font ? ctx_.ui_font->lineHeight() : 30;
+    const int top = bodyTop();
+    constexpr int kButtonW = 204, kButtonH = 64;
+    if (m::isLandscape()) {
+        const int lineY = m::screenH() - 8 - (lh + 8);
+        const int x = m::screenW() - m::kMargin - kButtonW;
+        body_.setBounds({0, top, x - 8, lineY - 8 - top});
+        install_.setBounds({x, top, kButtonW, kButtonH});
+        delete_.setBounds({x, top + kButtonH + 16, kButtonW, kButtonH});
+        hint_.setBounds({m::kMargin, lineY, m::screenW() - 2 * m::kMargin, lh + 8});
+        return;
+    }
+    const int y = m::screenH() - kButtonH - 3 * lh - 40;
+    body_.setBounds({0, top, m::screenW(), y - top - 12});
+    install_.setBounds({24, y, kButtonW, kButtonH});
+    delete_.setBounds({m::screenW() - 24 - kButtonW, y, kButtonW, kButtonH});
+    hint_.setBounds({m::kMargin, y + kButtonH + 16, m::screenW() - 2 * m::kMargin, lh + 8});
 }
 
 void StoreDetailApp::refresh()

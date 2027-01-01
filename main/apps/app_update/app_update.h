@@ -24,6 +24,8 @@ class UpdateApp : public PageApp {
 public:
     UpdateApp() : PageApp("update") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onTick() override;
     void onDestroy() override;
 

@@ -17,6 +17,8 @@ class PowerApp : public PageApp {
 public:
     PowerApp() : PageApp("power") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onTick() override;
 
 private:

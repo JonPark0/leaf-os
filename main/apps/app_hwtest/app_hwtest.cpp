@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
+#include <utility>
 
 #include "hal_buzzer.h"
 #include "hal_imu.h"
@@ -10,6 +12,7 @@
 #include "hal_mic.h"
 #include "hal_sys.h"
 #include "i18n.h"
+#include "orientation.h"
 
 namespace apps {
 namespace {
@@ -21,6 +24,7 @@ constexpr int kTextPad    = 8;
 constexpr int kLabelPad   = 16;    // room a button keeps around its label
 constexpr int kGap        = 8;     // between buttons in a row
 constexpr int kGroupGap   = 16;    // between the four groups
+constexpr int kColGap     = 24;    // between the two columns in landscape
 constexpr int kBarH       = 24;
 constexpr int kTiltMax    = 200;
 constexpr int kTiltMin    = 80;    // below this the box is left out
@@ -85,97 +89,115 @@ void HwTestApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(SYS_HWTEST), TitleStyle::CenteredWide);
 
-    const gfx::Font* font = ctx.ui_font;
+    auto label = [&](ui::Label& l, ui::Label::Align a, const char* text = "") {
+        l.setFont(ctx.ui_font);
+        l.setAlign(a);
+        l.setText(text);
+        screen_.add(&l);
+    };
+    auto button = [&](ui::Button& b, const char* text, std::function<void()> act) {
+        b.setFont(ctx.ui_font);
+        b.setLabel(text);
+        b.onClick(std::move(act));
+        screen_.add(&b);
+    };
+    using Align = ui::Label::Align;
+
+    // LED: the eight colours are combinations of these; one at a time is the
+    // check (a wrong pin lights the wrong one, or none).
+    label(led_name_, Align::Left, tr(HW_LED));
+    button(led_[0], tr(HW_RED),     [] { hal::led::set(255, 0, 0); });
+    button(led_[1], tr(HW_GREEN),   [] { hal::led::set(0, 255, 0); });
+    button(led_[2], tr(HW_BLUE),    [] { hal::led::set(0, 0, 255); });
+    button(led_[3], tr(HW_LED_OFF), [] { hal::led::off(); });
+
+    // Buzzer: three pitches, so a tone that does not change shows a timer fault.
+    label(tone_name_, Align::Left, tr(HW_BUZZER));
+    for (int i = 0; i < 3; ++i) {
+        const int hz = kToneHz[i];
+        char text[16];
+        std::snprintf(text, sizeof(text), "%d kHz", hz / 1000);
+        button(tone_[i], text, [hz] { hal::buzzer::tone(hz, kToneMs); });
+    }
+
+    // Microphone: the level of the last 50 ms, as a number and a bar.
+    label(mic_name_, Align::Left, tr(HW_MIC));
+    label(mic_value_, Align::Right);
+    screen_.add(&mic_bar_);
+
+    // IMU: the six readings (units in the heading), and the ball.
+    label(imu_name_, Align::Left, tr(HW_IMU));
+    for (ui::Label* row : {acc_, gyro_})
+        for (int i = 0; i < 3; ++i) label(row[i], Align::Left);
+    screen_.add(&tilt_);
+
+    hal::imu::init();   // loads the sensor's program once (~0.2 s); then it sleeps
+}
+
+// The four groups under each other; in landscape the LED and the buzzer on the
+// left, the microphone and the IMU on the right.
+void HwTestApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    const gfx::Font* font = ctx_.ui_font;
     const bool have_font = font && font->valid();
     const int lh      = have_font ? font->lineHeight() : 0;
     const int textH   = lh + kTextPad;
     const int buttonH = std::max(kMinButtonH, lh + kButtonPad);
-    const int left    = ui::metrics::kMargin;
-    const int fullW   = ui::metrics::screenW() - 2 * ui::metrics::kMargin;
-    int y = ui::metrics::bodyTop();
+    const bool wide   = m::isLandscape();
+    const int colW    = wide ? (m::screenW() - 2 * m::kMargin - kColGap) / 2
+                             : m::screenW() - 2 * m::kMargin;
+    int left = m::kMargin;
+    int y    = m::bodyTop();
 
-    auto label = [&](ui::Label& l, int x, int w, ui::Label::Align a) {
-        l.setFont(font);
-        l.setAlign(a);
-        l.setBounds({x, y, w, textH});
-        screen_.add(&l);
-    };
     // A row of buttons, or two or more rows when a label would not fit: the
     // column count halves (4 -> 2 -> 1, 3 -> 2 -> 1) until every label does.
-    auto buttons = [&](ui::Button* b, const char* const* labels, int n) {
-        auto width = [&](int cols) { return (fullW - (cols - 1) * kGap) / cols; };
+    auto buttons = [&](ui::Button* b, int n) {
+        auto width = [&](int cols) { return (colW - (cols - 1) * kGap) / cols; };
         auto fits = [&](int cols) {
             for (int i = 0; i < n; ++i)
-                if (have_font && font->measure(labels[i]) + kLabelPad > width(cols)) return false;
+                if (have_font && font->measure(b[i].label().c_str()) + kLabelPad > width(cols)) return false;
             return true;
         };
         int cols = n;
         while (cols > 1 && !fits(cols)) cols = (cols + 1) / 2;
         const int w = width(cols);
-        for (int i = 0; i < n; ++i) {
-            b[i].setFont(font);
-            b[i].setLabel(labels[i]);
+        for (int i = 0; i < n; ++i)
             b[i].setBounds({left + (i % cols) * (w + kGap), y + (i / cols) * (buttonH + kGap), w, buttonH});
-            screen_.add(&b[i]);
-        }
         const int rows = (n + cols - 1) / cols;
         y += rows * buttonH + (rows - 1) * kGap + kGroupGap;
     };
 
-    // LED: the eight colours are combinations of these; one at a time is the
-    // check (a wrong pin lights the wrong one, or none).
-    label(led_name_, left, fullW, ui::Label::Align::Left);
-    led_name_.setText(tr(HW_LED));
+    led_name_.setBounds({left, y, colW, textH});
     y += textH;
-    const char* const led_labels[4] = {tr(HW_RED), tr(HW_GREEN), tr(HW_BLUE), tr(HW_LED_OFF)};
-    led_[0].onClick([] { hal::led::set(255, 0, 0); });
-    led_[1].onClick([] { hal::led::set(0, 255, 0); });
-    led_[2].onClick([] { hal::led::set(0, 0, 255); });
-    led_[3].onClick([] { hal::led::off(); });
-    buttons(led_, led_labels, 4);
+    buttons(led_, 4);
+    tone_name_.setBounds({left, y, colW, textH});
+    y += textH;
+    buttons(tone_, 3);
 
-    // Buzzer: three pitches, so a tone that does not change shows a timer fault.
-    label(tone_name_, left, fullW, ui::Label::Align::Left);
-    tone_name_.setText(tr(HW_BUZZER));
-    y += textH;
-    char tone_text[3][16];
-    const char* tone_labels[3];
-    for (int i = 0; i < 3; ++i) {
-        std::snprintf(tone_text[i], sizeof(tone_text[i]), "%d kHz", kToneHz[i] / 1000);
-        tone_labels[i] = tone_text[i];
-        const int hz = kToneHz[i];
-        tone_[i].onClick([hz] { hal::buzzer::tone(hz, kToneMs); });
+    if (wide) {
+        left += colW + kColGap;
+        y = m::bodyTop();
     }
-    buttons(tone_, tone_labels, 3);
-
-    // Microphone: the level of the last 50 ms, as a number and a bar.
-    label(mic_name_, left, fullW / 2, ui::Label::Align::Left);
-    mic_name_.setText(tr(HW_MIC));
-    label(mic_value_, left + fullW / 2, fullW - fullW / 2, ui::Label::Align::Right);
+    mic_name_.setBounds({left, y, colW / 2, textH});
+    mic_value_.setBounds({left + colW / 2, y, colW - colW / 2, textH});
     y += textH;
-    mic_bar_.setBounds({left, y, fullW, kBarH});
-    screen_.add(&mic_bar_);
+    mic_bar_.setBounds({left, y, colW, kBarH});
     y += kBarH + kGroupGap;
 
-    // IMU: the six readings (units in the heading), and the ball.
-    label(imu_name_, left, fullW, ui::Label::Align::Left);
-    imu_name_.setText(tr(HW_IMU));
+    imu_name_.setBounds({left, y, colW, textH});
     y += textH;
-    const int colW = fullW / 3;
+    const int third = colW / 3;
     for (ui::Label* row : {acc_, gyro_}) {
-        for (int i = 0; i < 3; ++i) label(row[i], left + i * colW, colW, ui::Label::Align::Left);
+        for (int i = 0; i < 3; ++i) row[i].setBounds({left + i * third, y, third, textH});
         y += textH;
     }
     y += kGap;
 
-    const int room = ui::metrics::screenH() - ui::metrics::kMargin - y;
-    const int side = std::min(kTiltMax, room);
-    if (side >= kTiltMin) {
-        tilt_.setBounds({(ui::metrics::screenW() - side) / 2, y, side, side});
-        screen_.add(&tilt_);
-    }
-
-    hal::imu::init();   // loads the sensor's program once (~0.2 s); then it sleeps
+    const int side = std::min(kTiltMax, m::screenH() - m::kMargin - y);
+    tilt_.setVisible(side >= kTiltMin);
+    if (side >= kTiltMin) tilt_.setBounds({left + (colW - side) / 2, y, side, side});
 }
 
 void HwTestApp::onResume()
@@ -242,8 +264,11 @@ void HwTestApp::refreshImu()
         std::snprintf(s, sizeof(s), "%c %.0f", kAxis[i], shown(gyr[i], 1.0f));
         gyro_[i].setText(s);
     }
-    // The reaction to gravity points up, so the ball goes the other way.
-    tilt_.setTilt(-m.ax / 9.80665f, -m.ay / 9.80665f);
+    // The reaction to gravity points up, so the ball goes the other way. The
+    // numbers stay in the sensor's axes; the ball rolls down the turned screen.
+    float x = m.ax, y = m.ay;
+    core::toScreenAxes(core::orientation(), x, y);
+    tilt_.setTilt(-x / 9.80665f, -y / 9.80665f);
 }
 
 }  // namespace apps

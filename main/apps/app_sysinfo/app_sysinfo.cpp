@@ -29,24 +29,18 @@ void SysInfoApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(SET_SYSINFO));
 
-    const int top = bodyTop();
     body_.setFont(ctx.ui_font);
     body_.setAlign(ui::TextView::Align::Center);
-    body_.setBounds({0, top + 8, ui::metrics::screenW(), 352});
     screen_.add(&body_);
 
-    const int cy = top + 372;
-    const int rowH = 56, rowGap = 12;
-    auto addToggle = [&](ui::Label& name, ui::Checkbox& cb, int y, Msg label,
+    auto addToggle = [&](ui::Label& name, ui::Checkbox& cb, Msg label,
                          bool checked, void (core::Settings::*setter)(bool)) {
         name.setFont(ctx.ui_font);
         name.setText(tr(label));
         name.setAlign(ui::Label::Align::Left);
-        name.setBounds({16, y, 300, rowH});
         screen_.add(&name);
 
         cb.setFont(ctx.ui_font);
-        cb.setBounds({330, y, 130, rowH});
         cb.setChecked(checked);
         cb.onToggle([setter](bool on) {
             (core::Settings::instance().*setter)(on);
@@ -57,21 +51,43 @@ void SysInfoApp::onCreate(const AppContext& ctx)
     };
 
     const core::Settings& st = core::Settings::instance();
-    addToggle(batt_cb_name_, batt_cb_, cy, DISP_BATT_GAUGE,
+    addToggle(batt_cb_name_, batt_cb_, DISP_BATT_GAUGE,
               st.batteryGauge(), &core::Settings::setBatteryGauge);
-    addToggle(bri_cb_name_, bri_cb_, cy + rowH + rowGap, DISP_BRIGHT_GAUGE,
+    addToggle(bri_cb_name_, bri_cb_, DISP_BRIGHT_GAUGE,
               st.brightnessGauge(), &core::Settings::setBrightnessGauge);
 
     hwtest_.setFont(ctx.ui_font);
     hwtest_.setLabel(tr(SYS_HWTEST));
-    hwtest_.setBounds({ui::metrics::kMargin, cy + 2 * (rowH + rowGap),
-                       ui::metrics::screenW() - 2 * ui::metrics::kMargin, rowH});
     hwtest_.onClick([this] {
         if (ctx_.push) ctx_.push(new HwTestApp());
     });
     screen_.add(&hwtest_);
 
     rebuild();
+}
+
+// The text above the switches and the button; in landscape beside them.
+void SysInfoApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    constexpr int kRowH = 56, kGap = 12;
+    const bool wide = m::isLandscape();
+    const int top = bodyTop() + 8;
+    const int textW = wide ? m::screenW() / 2 : m::screenW();
+    body_.setBounds({0, top, textW, wide ? m::screenH() - m::kMargin - top : 352});
+
+    const int x = wide ? textW + m::kMargin : m::kMargin;
+    const int y = wide ? top : top + 364;
+    const int right = m::screenW() - m::kMargin;
+    const int checkW = wide ? 80 : 130;
+    const int checkX = wide ? right - checkW : 330;
+    auto row = [&](int i) { return y + i * (kRowH + kGap); };
+    batt_cb_name_.setBounds({x, row(0), checkX - 14 - x, kRowH});
+    batt_cb_.setBounds({checkX, row(0), checkW, kRowH});
+    bri_cb_name_.setBounds({x, row(1), checkX - 14 - x, kRowH});
+    bri_cb_.setBounds({checkX, row(1), checkW, kRowH});
+    hwtest_.setBounds({x, row(2), right - x, kRowH});
 }
 
 void SysInfoApp::onResume() { rebuild(); }

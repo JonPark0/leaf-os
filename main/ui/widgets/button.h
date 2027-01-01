@@ -14,6 +14,7 @@ public:
 
     void setFont(const gfx::Font* f) { font_ = f; invalidate(); }
     void setLabel(const char* s);
+    const std::string& label() const { return label_; }
     void onClick(std::function<void()> cb) { on_click_ = std::move(cb); }
 
     void draw(core::Framebuffer& fb) override;

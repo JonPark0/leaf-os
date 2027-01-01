@@ -18,6 +18,8 @@ class HwTestApp : public PageApp {
 public:
     HwTestApp() : PageApp("hwtest") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
     void onPause() override;
     void onDestroy() override;
@@ -39,6 +41,9 @@ public:
     public:
         void setTilt(float fx, float fy);   // -1..1 across the box
         void draw(core::Framebuffer& fb) override;
+
+    protected:
+        void onResized(core::Rect) override { dx_ = dy_ = 0; }   // until the next reading
 
     private:
         int dx_ = 0, dy_ = 0;   // dot offset from the centre, px

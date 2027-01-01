@@ -30,30 +30,22 @@ void WifiApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(WIFI_TITLE));   // showList() rebuilds the widget set
 
-    // Wi-Fi on/off row — its own line, well clear of "다시 검색". The checkbox
-    // bounds must NOT overlap the label (Checkbox::draw fills its whole rect
-    // white, which would erase the title text drawn under it).
     wifi_label_.setFont(ctx.ui_font);
     wifi_label_.setText(tr(WIFI_ENABLE));
     wifi_label_.setAlign(ui::Label::Align::Left);
-    wifi_label_.setBounds({16, ui::StatusBar::kHeight + 50, 280, 42});
 
     wifi_on_.setFont(ctx.ui_font);
-    wifi_on_.setBounds({300, ui::StatusBar::kHeight + 50, 164, 42});
     wifi_on_.setChecked(core::Settings::instance().wifiAutoConnect());
     wifi_on_.onToggle([this](bool on) { setRadioEnabled(on); });
 
     status_.setFont(ctx.ui_font);
-    status_.setBounds({16, ui::StatusBar::kHeight + 106, 448, 28});
     status_.setAlign(ui::Label::Align::Left);
 
     rescan_.setFont(ctx.ui_font);
     rescan_.setLabel(tr(WIFI_RESCAN));
-    rescan_.setBounds({300, ui::StatusBar::kHeight + 144, 164, 42});
     rescan_.onClick([this] { startScan(); });
 
     list_.setFont(ctx.ui_font);
-    list_.setBounds({0, bodyTop() + 138, ui::metrics::screenW(), ui::metrics::screenH() - (bodyTop() + 138)});
     list_.onSelect([this](int i) {
         if (i < 0 || i >= static_cast<int>(rows_.size())) return;
         const NetRow& r = rows_[i];
@@ -85,17 +77,14 @@ void WifiApp::onCreate(const AppContext& ctx)
 
     pw_prompt_.setFont(ctx.ui_font);
     pw_prompt_.setAlign(ui::Label::Align::Left);
-    pw_prompt_.setBounds({20, ui::StatusBar::kHeight + 56, 440, 30});
 
     pw_field_.setFont(ctx.ui_font);
     pw_field_.setPassword(true);
     pw_field_.setPlaceholder(tr(WIFI_PASSWORD));
-    pw_field_.setBounds({20, ui::StatusBar::kHeight + 96, 336, 56});
     pw_field_.setFocused(true);
 
     pw_reveal_.setFont(ctx.ui_font);
     pw_reveal_.setLabel(tr(SHOW));
-    pw_reveal_.setBounds({364, ui::StatusBar::kHeight + 96, 96, 56});
     pw_reveal_.onClick([this] {
         pw_visible_ = !pw_visible_;
         pw_field_.setPassword(!pw_visible_);
@@ -104,17 +93,14 @@ void WifiApp::onCreate(const AppContext& ctx)
 
     pw_cancel_.setFont(ctx.ui_font);
     pw_cancel_.setLabel(tr(CANCEL));
-    pw_cancel_.setBounds({20, ui::StatusBar::kHeight + 164, 96, 40});
     pw_cancel_.onClick([this] { showList(); });
 
     pw_connect_.setFont(ctx.ui_font);
     pw_connect_.setLabel(tr(CONNECT));
-    pw_connect_.setBounds({124, ui::StatusBar::kHeight + 164, 96, 40});
     pw_connect_.onClick([this] { joinSelected(pw_field_.text()); });
 
     pw_forget_.setFont(ctx.ui_font);
     pw_forget_.setLabel(tr(DELETE));
-    pw_forget_.setBounds({228, ui::StatusBar::kHeight + 164, 96, 40});
     pw_forget_.onClick([this] {
         forgetKnown(sel_ssid_);
         rebuildRows();   // drop the removed entry from the list
@@ -122,7 +108,6 @@ void WifiApp::onCreate(const AppContext& ctx)
     });
 
     kb_.setFont(ctx.ui_font);
-    kb_.setBounds({0, ui::metrics::screenH() - 300, ui::metrics::screenW(), 300});
     kb_.onChar([this](uint32_t cp) { pw_field_.insertUtf8(cp); });
     kb_.onBackspace([this] { pw_field_.backspace(); });
     kb_.onEnter([this] { joinSelected(pw_field_.text()); });
@@ -131,6 +116,63 @@ void WifiApp::onCreate(const AppContext& ctx)
     showList();
     if (wifi_on_.checked()) startScan();
     else                    rebuildRows();   // show saved networks only
+}
+
+// Places both widget sets, the list's and the password page's: the one not
+// showing may come up before the next turn.
+void WifiApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    const int w = m::screenW(), h = m::screenH();
+    const int bar = ui::StatusBar::kHeight;
+
+    // The checkbox must NOT overlap the label (Checkbox::draw fills its whole
+    // rect white, which would erase the title text drawn under it).
+    if (!m::isLandscape()) {
+        wifi_label_.setBounds({16, bar + 50, 280, 42});
+        wifi_on_.setBounds({300, bar + 50, 164, 42});
+        status_.setBounds({16, bar + 106, 448, 28});
+        rescan_.setBounds({300, bar + 144, 164, 42});
+        list_.setBounds({0, bodyTop() + 138, w, h - (bodyTop() + 138)});
+
+        pw_prompt_.setBounds({20, bar + 56, 440, 30});
+        pw_field_.setBounds({20, bar + 96, 336, 56});
+        pw_reveal_.setBounds({364, bar + 96, 96, 56});
+        pw_cancel_.setBounds({20, bar + 164, 96, 40});
+        pw_connect_.setBounds({124, bar + 164, 96, 40});
+        pw_forget_.setBounds({228, bar + 164, 96, 40});
+        kb_.setBounds({0, h - 300, w, 300});
+        return;
+    }
+
+    // The switch, the state and the scan button share one row above the list.
+    const gfx::Font* font = ctx_.ui_font;
+    const int nameW = font && font->valid() ? font->measure(tr(WIFI_ENABLE)) : 120;
+    constexpr int kRowH = 42, kCheckW = 56, kScanW = 164;
+    const int y = bar + 56;
+    const int checkX = m::kMargin + nameW + 4;
+    const int scanX  = w - m::kMargin - kScanW;
+    const int stateX = checkX + kCheckW + 24;
+    wifi_label_.setBounds({m::kMargin, y, nameW, kRowH});
+    wifi_on_.setBounds({checkX, y, kCheckW, kRowH});
+    status_.setBounds({stateX, y, scanX - 8 - stateX, kRowH});
+    rescan_.setBounds({scanX, y, kScanW, kRowH});
+    list_.setBounds({0, y + kRowH + 8, w, h - (y + kRowH + 8)});
+
+    // The field and its buttons in one row, so the keyboard keeps its keys tall.
+    constexpr int kKeysH = 290, kFieldH = 52, kButtonW = 96, kGap = 8;
+    const int fieldY = h - kKeysH - kGap - kFieldH;
+    const int headEnd = m::backButton().bottom();
+    int x = w - m::kMargin;
+    for (ui::Button* b : {&pw_forget_, &pw_connect_, &pw_cancel_, &pw_reveal_}) {
+        x -= kButtonW;
+        b->setBounds({x, fieldY, kButtonW, kFieldH});
+        x -= kGap;
+    }
+    pw_field_.setBounds({m::kMargin, fieldY, x - m::kMargin, kFieldH});
+    pw_prompt_.setBounds({m::kMargin, headEnd, w - 2 * m::kMargin, fieldY - headEnd});
+    kb_.setBounds({0, h - kKeysH, w, kKeysH});
 }
 
 // Persist the choice (it also gates the boot auto-connect) and act on the

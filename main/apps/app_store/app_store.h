@@ -61,6 +61,8 @@ public:
                    const appstore::AppManifest* installed);
 
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onTick() override;
     void onDestroy() override { installer_.cancel(); }
     void onSystemChanged() override;

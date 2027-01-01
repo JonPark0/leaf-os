@@ -28,24 +28,42 @@ void UpdateApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(SET_UPDATE), TitleStyle::CenteredWide);
 
-    const int lh = ctx.ui_font ? ctx.ui_font->lineHeight() : 30;
-    const int btn_y = ui::metrics::screenH() - 64 - 3 * lh - 40;
     body_.setFont(ctx.ui_font);
     body_.setGapPercent(100);
-    body_.setBounds({0, bodyTop(), ui::metrics::screenW(), btn_y - bodyTop() - 12});
     screen_.add(&body_);
 
     button_.setFont(ctx.ui_font);
-    button_.setBounds({140, btn_y, 200, 64});
     button_.onClick([this] { tapButton(); });
     screen_.add(&button_);
 
     status_.setFont(ctx.ui_font);
-    status_.setBounds({16, btn_y + 64 + 16, 448, lh + 8});
     status_.setAlign(ui::Label::Align::Center);
     screen_.add(&status_);
 
     refresh();
+}
+
+// The text with the button under it, or beside it in landscape, and the message line
+// across the bottom.
+void UpdateApp::onLayout()
+{
+    PageApp::onLayout();
+    namespace m = ui::metrics;
+    const int lh  = ctx_.ui_font ? ctx_.ui_font->lineHeight() : 30;
+    const int top = bodyTop();
+    constexpr int kButtonW = 204, kButtonH = 64;
+    if (m::isLandscape()) {
+        const int lineY = m::screenH() - 8 - (lh + 8);
+        const int x = m::screenW() - m::kMargin - kButtonW;
+        body_.setBounds({0, top, x - 8, lineY - 8 - top});
+        button_.setBounds({x, top, kButtonW, kButtonH});
+        status_.setBounds({m::kMargin, lineY, m::screenW() - 2 * m::kMargin, lh + 8});
+        return;
+    }
+    const int y = m::screenH() - kButtonH - 3 * lh - 40;
+    body_.setBounds({0, top, m::screenW(), y - top - 12});
+    button_.setBounds({(m::screenW() - 200) / 2, y, 200, kButtonH});
+    status_.setBounds({m::kMargin, y + kButtonH + 16, m::screenW() - 2 * m::kMargin, lh + 8});
 }
 
 void UpdateApp::onDestroy()
