@@ -52,13 +52,10 @@ void StoreApp::onCreate(const AppContext& ctx)
 {
     setupPage(ctx, tr(APP_STORE));
 
-    const int lh = ctx.ui_font ? ctx.ui_font->lineHeight() : 30;
     status_.setFont(ctx.ui_font);
-    status_.setBounds({16, bodyTop(), 448, lh + 8});
     screen_.add(&status_);
 
     list_.setFont(ctx.ui_font);
-    list_.setBounds({0, bodyTop() + lh + 16, ui::metrics::screenW(), ui::metrics::screenH() - bodyTop() - lh - 16});
     list_.onSelect([this](int i) { onRow(i); });
     list_.detailFor([this](int i) -> std::string {
         if (i < 0 || i >= static_cast<int>(rows_.size())) return "";
@@ -76,6 +73,14 @@ void StoreApp::onCreate(const AppContext& ctx)
     screen_.add(&list_);
 
     requestLoad();
+}
+
+void StoreApp::onLayout()
+{
+    PageApp::onLayout();
+    const int lh = ctx_.ui_font ? ctx_.ui_font->lineHeight() : 30;
+    status_.setBounds({ui::metrics::kMargin, bodyTop(), ui::metrics::screenW() - 2 * ui::metrics::kMargin, lh + 8});
+    list_.setBounds({0, bodyTop() + lh + 16, ui::metrics::screenW(), ui::metrics::screenH() - bodyTop() - lh - 16});
 }
 
 void StoreApp::onResume() { rebuildRows(); }   // back from a detail page

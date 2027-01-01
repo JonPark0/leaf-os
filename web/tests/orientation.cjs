@@ -63,12 +63,21 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 
 class Device {
   // `orient`: the firmware's setting; `drawn`: how the page draws the device.
-  static async open(browser, url, { orient = 0, drawn = orient, lang = LANG, keep = null } = {}) {
+  static async open(browser, url, { orient = 0, drawn = orient, lang = LANG } = {}) {
     const d = new Device();
     d.errors = [];
-    d.context = keep || await browser.newContext({ viewport: { width: 1500, height: 1000 }, reducedMotion: 'reduce' });
+    d.context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, reducedMotion: 'reduce' });
     d.page = await d.context.newPage();
     d.page.on('pageerror', e => d.errors.push(`page error: ${e.message}`));
+    // Keep the firmware's module: --font writes to its card.
+    await d.page.addInitScript(() => {
+      let make;
+      Object.defineProperty(window, 'createLeafOS', {
+        configurable: true,
+        get: () => make,
+        set: f => { make = Object.assign(async (...a) => (window.leafModule = await f(...a)), f); },
+      });
+    });
     if (orient !== null) {
       await d.context.addInitScript(([o, l, px]) => {
         if (localStorage.getItem('leafos.nvs.settings.lang')) return;
@@ -79,9 +88,9 @@ class Device {
     }
     await d.page.goto(url);
     await d.waitLog(/home ready/, 0, 30000);
-    if (FONT && !keep) {
+    if (FONT && orient !== null) {
       await d.page.evaluate(([name, b64]) => {
-        const M = window.Module || window.leafModule;
+        const M = window.leafModule;
         M.FS.mkdirTree('/sd/fonts');
         M.FS.writeFile(`/sd/fonts/${name}`, Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
         return new Promise((ok, bad) => M.FS.syncfs(false, e => (e ? bad(e) : ok())));
@@ -91,11 +100,13 @@ class Device {
       await d.waitLog(/home ready/, 0, 30000);
     }
     for (d.drawn = 0; d.drawn < drawn; ++d.drawn) await d.page.click('#rotate');
-    d.orient = orient || 0;
+    d.setting = orient || 0;
     await pause(500);
+    await d.sync();
     return d;
   }
 
+  // An app that does not turn stays in portrait whatever the setting.
   get w() { return this.orient ? 800 : 480; }
   get h() { return this.orient ? 480 : 800; }
 
@@ -140,18 +151,26 @@ class Device {
     const from = await this.mark();
     await act();
     await this.waitLog(new RegExp(`push '${id}'`), from);
+    await this.sync();
     await pause(350);
+  }
+  // Follow what the firmware says the screen is now.
+  async sync() {
+    const size = [...(await this.log()).matchAll(/screen (\d+x\d+)/g)].pop();
+    this.orient = size && size[1] === '800x480' ? this.setting : 0;
   }
   async back() {
     const from = await this.mark();
     await this.tap(60, STATUS_H + 29);
     await this.waitLog(/pop ->/, from);
+    await this.sync();
     await pause(200);
   }
   async home() {
     const from = await this.mark();
     await this.swipe(this.w / 2, this.h - 10, this.w / 2, this.h - 150);
     await this.waitLog(/home ->/, from);
+    await this.sync();
     await pause(200);
   }
 
@@ -198,20 +217,20 @@ const page = (id, row) => async d => { await settings(d); await d.opens(id, () =
 
 // name, how to reach it from home, and whether it turns to landscape.
 const SCREENS = [
-  ['home', async () => {}, false],
-  ['quick', quick, false],
-  ['settings', settings, false],
-  ['books', d => d.opens('reader', () => d.tile(BOOKS)), false],
-  ['files', d => d.opens('files', () => d.tile(FILES)), false],
-  ['store', async d => { await d.opens('store', () => d.tile(STORE)); await pause(700); }, false],
+  ['home', async () => {}, true],
+  ['quick', quick, true],
+  ['settings', settings, true],
+  ['books', d => d.opens('reader', () => d.tile(BOOKS)), true],
+  ['files', d => d.opens('files', () => d.tile(FILES)), true],
+  ['store', async d => { await d.opens('store', () => d.tile(STORE)); await pause(700); }, true],
   ['display', page('display', 0), false],
   ['wifi', page('wifi', 2), false],
   ['time', page('time', 3), false],
-  ['language', page('language', 4), false],
+  ['language', page('language', 4), true],
   ['sysinfo', page('sysinfo', 5), false],
   ['power', page('power', 6), false],
   ['update', page('update', 7), false],
-  ['about', page('about', 8), false],
+  ['about', page('about', 8), true],
 ];
 
 // --- the run -------------------------------------------------------------------
@@ -229,9 +248,8 @@ async function walk(browser, url, { setting, drawn }) {
     const from = name === 'home' ? 0 : await d.mark();
     try {
       await go(d, turns);
-      const size = [...(await d.log()).matchAll(/screen (\d+x\d+)/g)].pop();
-      const want = turns && setting ? '800x480' : '480x800';
-      if ((size ? size[1] : '480x800') !== want) throw new Error(`the screen is ${size && size[1]}, not ${want}`);
+      const want = turns ? setting : 0;
+      if (d.orient !== want) throw new Error(`the screen is ${ORIENT[d.orient]}, not ${ORIENT[want]}`);
       const bad = /^.*outside the screen.*$/m.exec((await d.log()).slice(from));
       if (bad) throw new Error(bad[0]);
       if (d.errors.length) throw new Error(d.errors.shift());
@@ -243,25 +261,54 @@ async function walk(browser, url, { setting, drawn }) {
       await d.page.reload();
       await d.waitLog(/home ready/, 0, 30000);
       d.errors = [];
+      await d.sync();
       await pause(500);
     }
   }
   await d.context.close();
 }
 
+// The middle of the orientation button in quick settings: the third row, at the
+// right end of its column.
+const orientButton = d => [d.w > d.h ? 330 : 400, BODY_TOP + 2 * (56 + 12) + 28];
+const stored = d => d.page.evaluate(() => localStorage.getItem('leafos.nvs.settings.orient'));
+
 // The setting: a tap in quick settings changes it, and it survives a reload.
 async function settingCase(browser, url) {
   const d = await Device.open(browser, url, { orient: null });
-  const stored = () => d.page.evaluate(() => localStorage.getItem('leafos.nvs.settings.orient'));
   await quick(d);
-  for (const want of ['i:1', 'i:2', 'i:0', 'i:1']) {
-    await d.tap(d.w - 60, d.orientRow ? d.orientRow() : BODY_TOP + 2 * (56 + 12) + 28);
+  for (const want of [1, 2, 0, 1]) {
+    await d.tap(...orientButton(d));
     await pause(400);
-    if (await stored() !== want) throw new Error(`stored ${await stored()}, not ${want}`);
+    d.setting = want;
+    await d.sync();
+    if (await stored(d) !== `i:${want}`) throw new Error(`stored ${await stored(d)}, not i:${want}`);
   }
   await d.page.reload();
   await d.waitLog(/home ready/, 0, 30000);
-  if (await stored() !== 'i:1') throw new Error('the value did not survive a reload');
+  await d.sync();
+  if (await stored(d) !== 'i:1' || d.orient !== 1) throw new Error('the value did not survive a reload');
+  await d.context.close();
+}
+
+// Turning with apps open: what was covered is laid out again on the way back.
+async function turnCase(browser, url) {
+  const d = await Device.open(browser, url, { orient: 0 });
+  await settings(d);
+  await quick(d);
+  await d.tap(...orientButton(d));
+  await pause(400);
+  d.setting = 1;
+  await d.sync();
+  if (d.orient !== 1) throw new Error('quick settings did not turn');
+  await d.back();                                            // to settings, in landscape
+  if (d.orient !== 1) throw new Error('settings did not turn');
+  await d.opens('about', () => d.row(8));                    // on its second page there
+  await d.home();
+  if (d.orient !== 1) throw new Error('home did not turn');
+  await d.opens('files', () => d.tile(FILES));
+  const bad = /^.*outside the screen.*$/m.exec(await d.log());
+  if (bad) throw new Error(bad[0]);
   await d.context.close();
 }
 
@@ -273,8 +320,9 @@ async function main() {
   const one = async (name, fn) => { try { await fn(); report(name); } catch (e) { report(name, e); } };
   await Promise.all([
     walk(browser, url, { setting: 0, drawn: 0 }),
-    walk(browser, url, { setting: 0, drawn: 1 }),
-    walk(browser, url, { setting: 0, drawn: 2 }),
+    walk(browser, url, { setting: 1, drawn: 1 }),
+    walk(browser, url, { setting: 2, drawn: 2 }),
+    one('turning in quick settings', () => turnCase(browser, url)),
     one('the setting', () => settingCase(browser, url)),
   ].map(p => p.catch(e => report('run', e))));
   await browser.close();

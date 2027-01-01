@@ -48,7 +48,6 @@ void FilesApp::onCreate(const AppContext& ctx)
     title_.setElideHead(true);                     // keep the current folder in view
 
     list_.setFont(ctx.ui_font);
-    list_.setBounds(ui::metrics::body());
     list_.onSelect([this](int i) { openEntry(i); });
     list_.iconFor([this](int i) -> const char* {
         if (i < 0 || i >= static_cast<int>(entries_.size())) return nullptr;
@@ -61,13 +60,19 @@ void FilesApp::onCreate(const AppContext& ctx)
     // Added after list_ so its white row-fill never paints over the message.
     empty_.setFont(ctx.ui_font);
     empty_.setText(tr(FILE_EMPTY));
-    empty_.setBounds({0, bodyTop() + 60, ui::metrics::screenW(), 40});
     empty_.setAlign(ui::Label::Align::Center);
     empty_.setVisible(false);
     screen_.add(&empty_);
 
     cur_ = hal::storage::mountPoint();   // "/sd"
     loadDir(cur_);
+}
+
+void FilesApp::onLayout()
+{
+    PageApp::onLayout();
+    list_.setBounds(ui::metrics::body());
+    empty_.setBounds({0, bodyTop() + 60, ui::metrics::screenW(), 40});
 }
 
 void FilesApp::onResume()

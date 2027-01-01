@@ -7,7 +7,8 @@ nav_title: "Landscape"
 
 # Landscape on every screen
 
-Status: proposed, 2027-01-01. Nothing here is built yet.
+Status: approved, 2027-01-01. Built so far: stage 1 (the turn, the setting
+without Auto, the emulator, home, quick settings and the list screens).
 
 ## Goal
 

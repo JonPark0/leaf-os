@@ -12,7 +12,6 @@
 namespace apps {
 namespace {
 constexpr char TAG[] = "app_home";
-constexpr int kCols = 3;
 constexpr int kTop  = 34 + 20;   // below the status bar
 constexpr int kMargin = 20, kGapX = 12, kGapY = 24, kCellH = 108;
 constexpr int kMaxSdApps = 24;
@@ -44,13 +43,7 @@ void HomeApp::rebuild()
     sd_icons_.clear();
     sd_icons_.resize(static_cast<size_t>(sdn));
 
-    const int cw = (ui::metrics::screenW() - 2 * kMargin - (kCols - 1) * kGapX) / kCols;
-    auto place = [&](int idx, int slot) {
-        const int r = slot / kCols, c = slot % kCols;
-        ui::AppTile& t = tiles_[idx];
-        t.setBounds({kMargin + c * (cw + kGapX), kTop + r * (kCellH + kGapY), cw, kCellH});
-        screen_.add(&t);
-    };
+    builtin_n_ = shown.size();
 
     for (size_t i = 0; i < shown.size(); ++i) {
         ui::AppTile& t = tiles_[i];
@@ -64,17 +57,14 @@ void HomeApp::rebuild()
             ESP_LOGI(TAG, "launch %s", id);
             if (c2.push && mk) c2.push(mk());
         });
-        place(static_cast<int>(i), static_cast<int>(i));
+        screen_.add(&t);
     }
 
-    if (sdn <= 0) return;
+    if (sdn <= 0) { place(); return; }
 
     // Divider + SD-app section on a fresh row below the builtins.
-    const int builtin_rows = (static_cast<int>(shown.size()) + kCols - 1) / kCols;
-    const int sep_y = kTop + builtin_rows * (kCellH + kGapY) - kGapY / 2 - 1;
     divider_.setBackground(core::kBlack);
     divider_.setText("");
-    divider_.setBounds({kMargin, sep_y, ui::metrics::screenW() - 2 * kMargin, 2});
     screen_.add(&divider_);
 
     for (int j = 0; j < sdn; ++j) {
@@ -108,8 +98,25 @@ void HomeApp::rebuild()
             ESP_LOGI(TAG, "launch SD app %s", dir.c_str());
             if (c2.push) c2.push(new LuaApp(dir, m));
         });
-        place(static_cast<int>(idx), builtin_rows * kCols + j);
+        screen_.add(&t);
     }
+    place();
+}
+
+void HomeApp::place()
+{
+    const int cols = ui::metrics::isLandscape() ? 5 : 3;
+    const int cw = (ui::metrics::screenW() - 2 * kMargin - (cols - 1) * kGapX) / cols;
+    const int builtin_rows = (static_cast<int>(builtin_n_) + cols - 1) / cols;
+
+    for (size_t i = 0; i < tiles_.size(); ++i) {
+        // SD apps start on a fresh row, below the divider.
+        const int slot = static_cast<int>(i < builtin_n_ ? i : builtin_rows * cols + (i - builtin_n_));
+        const int r = slot / cols, c = slot % cols;
+        tiles_[i].setBounds({kMargin + c * (cw + kGapX), kTop + r * (kCellH + kGapY), cw, kCellH});
+    }
+    divider_.setBounds({kMargin, kTop + builtin_rows * (kCellH + kGapY) - kGapY / 2 - 1,
+                        ui::metrics::screenW() - 2 * kMargin, 2});
 }
 
 }  // namespace apps

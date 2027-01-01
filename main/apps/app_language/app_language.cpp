@@ -41,7 +41,6 @@ void LanguageApp::onCreate(const AppContext& ctx)
     setupPage(ctx, tr(LANG_TITLE));
 
     list_.setFont(ctx.ui_font);
-    list_.setBounds({0, bodyTop(), ui::metrics::screenW(), ui::metrics::screenH() - bodyTop() - 40});
     list_.onSelect([this](int i) { choose(i); });
     list_.fontFor([this](int row) -> const gfx::Font* {
         const int idx = row - 2;
@@ -52,7 +51,6 @@ void LanguageApp::onCreate(const AppContext& ctx)
 
     note_.setFont(ctx.ui_font);
     note_.setText(tr(LANG_NOTE));
-    note_.setBounds({16, ui::metrics::screenH() - 36, 448, 30});
     note_.setAlign(ui::Label::Align::Left);
     screen_.add(&note_);
 
@@ -129,6 +127,13 @@ void LanguageApp::choose(int row)
         st.setLangCode(packs_[idx].code);
     }
     rebuild();
+}
+
+void LanguageApp::onLayout()
+{
+    PageApp::onLayout();
+    list_.setBounds({0, bodyTop(), ui::metrics::screenW(), ui::metrics::screenH() - bodyTop() - 40});
+    note_.setBounds({ui::metrics::kMargin, ui::metrics::screenH() - 36, ui::metrics::screenW() - 2 * ui::metrics::kMargin, 30});
 }
 
 }  // namespace apps

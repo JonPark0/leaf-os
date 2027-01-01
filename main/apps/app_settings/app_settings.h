@@ -14,6 +14,8 @@ class SettingsApp : public PageApp {
 public:
     SettingsApp() : PageApp("settings") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
 
 private:

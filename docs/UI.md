@@ -38,9 +38,14 @@ public:
     {
         setupPage(ctx, tr(FOO_TITLE));          // first: runs App::onCreate too
         list_.setFont(ctx.ui_font);
-        list_.setBounds(ui::metrics::body());
         screen_.add(&list_);
     }
+    void onLayout() override
+    {
+        PageApp::onLayout();                    // the header
+        list_.setBounds(ui::metrics::body());
+    }
+    bool supportsLandscape() const override { return true; }
 private:
     ui::ListView list_;
 };
@@ -55,10 +60,25 @@ private:
 
 ## Geometry
 
-Use `ui/metrics.h`, not numbers: `kScreenW`/`kScreenH` (480 x 800 portrait),
+Use `ui/metrics.h`, not numbers: `screenW()`/`screenH()` (480 x 800, or 800 x
+480 in landscape), `isLandscape()`,
 `kMargin`, `backButton()`, `titleCentered()`, `titleBesideBack()`,
 `bodyTop()`, `body()`, `content()`. The status bar height comes from the UI
-font at runtime, so these are read in `onCreate`, never cached in statics.
+font at runtime and the size changes when the screen turns, so these are read
+in `onLayout`, never cached in statics.
+
+`onCreate` makes and fills the widgets, once. `onLayout` only places them: the
+kernel calls it after `onCreate` and again whenever the size has changed. An
+app that does not return true from `supportsLandscape()` stays in portrait
+whatever the setting. `core/orientation.h` holds the mapping to the panel; the
+display manager and the kernel apply it, and nothing else needs it. The design
+is in `docs/design/landscape.md`.
+
+After each `onLayout` the kernel logs every visible widget that is not wholly
+on the screen. `node web/tests/orientation.cjs build/web/site` walks the
+emulator through the screens in each orientation and fails on such a line;
+`--lang en`, `--font ko-gothic-32.m5f` and `--shots <dir>` cover English, a large
+system font and looking at the result.
 
 The status bar strip belongs to the system: `Screen` keeps every touch there
 from the app, even though the bar takes none itself. Full-screen views (Lua

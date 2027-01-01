@@ -15,6 +15,8 @@ namespace apps {
 class HomeApp : public App {
 public:
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override { place(); }
+    bool supportsLandscape() const override { return true; }
     void onResume() override { rebuild(); }         // returning from a sub-app
     void onSystemChanged() override { rebuild(); }  // SD insert/removal
 
@@ -24,10 +26,12 @@ public:
 
 private:
     void rebuild();  // (re)build the launcher grid from the visible registry
+    void place();    // put the tiles on the grid for the screen's size
 
     AppMeta meta_{"home"};
     ui::Screen screen_;
     std::vector<ui::AppTile> tiles_;   // builtin tiles, then SD-app tiles
+    size_t builtin_n_ = 0;             // how many of tiles_ are builtins
     ui::Label divider_;                // rule above the SD-app section
 
     // Per-SD-app icon sheets (icon.m5i), parallel to the SD tiles; own the blob.

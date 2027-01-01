@@ -24,6 +24,8 @@ class BooksApp : public PageApp {
 public:
     BooksApp() : PageApp("reader") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
     void onSystemChanged() override;
 

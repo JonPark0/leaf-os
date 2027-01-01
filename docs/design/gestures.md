@@ -104,6 +104,7 @@ widgets.
 |---|---|---|
 | Brightness | `-` / value / `+` (the same 10% steps as the side keys) | stays open |
 | Wi-Fi | on / off checkbox, with the network name or "off" | stays open |
+| Orientation | a button with the value; a tap for the next one (`landscape.md`) | stays open |
 | Clear screen | one full refresh of the screen underneath, to remove ghosting | closes |
 | Battery and time | text: "배터리 82% · 14:05" | |
 | 설정 | opens the settings app | closes |
