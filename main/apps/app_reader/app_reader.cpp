@@ -47,7 +47,7 @@ void ReaderApp::onCreate(const AppContext& ctx)
 {
     App::onCreate(ctx);
     screen_.setBackground(core::kWhite);
-    view_.setBounds({0, 0, core::Framebuffer::kW, core::Framebuffer::kH});
+    view_.setBounds({0, 0, core::screenW(), core::screenH()});
     screen_.add(&view_);
 
     core::Settings& s = core::Settings::instance();
@@ -66,7 +66,7 @@ void ReaderApp::onCreate(const AppContext& ctx)
 
     settings_btn_.setFont(ctx.ui_font);
     settings_btn_.setLabel(tr(APP_SETTINGS));
-    settings_btn_.setBounds({core::Framebuffer::kW - 8 - 104, ui::StatusBar::kHeight + 8, 104, 42});
+    settings_btn_.setBounds({core::screenW() - 8 - 104, ui::StatusBar::kHeight + 8, 104, 42});
     settings_btn_.onClick([this] { openSettings(); });
     settings_btn_.setVisible(!bar_hidden_);
     screen_.add(&settings_btn_);
@@ -75,7 +75,7 @@ void ReaderApp::onCreate(const AppContext& ctx)
     // full-screen bounds, captures every tap while shown. (The Screen's single
     // overlay slot is reserved by the kernel for the status bar.)
     popup_.setFont(ctx.ui_font);
-    popup_.setBounds({0, 0, core::Framebuffer::kW, core::Framebuffer::kH});
+    popup_.setBounds({0, 0, core::screenW(), core::screenH()});
     popup_.onChange([this] { applySettings(); });
     popup_.onClose([this] { closeSettings(); });
     popup_.setVisible(false);
@@ -266,7 +266,7 @@ void ReaderApp::applySettings()
 
 void ReaderApp::drawPage(core::Framebuffer& fb)
 {
-    fb.fillRect({0, 0, core::Framebuffer::kW, core::Framebuffer::kH}, core::kWhite);
+    fb.fillRect({0, 0, core::screenW(), core::screenH()}, core::kWhite);
     const int bx = margin_;
     const int bw = boxW();
     if (!ok_ || !font_ || !font_->valid() || pag_.pageCount() == 0) {
@@ -283,8 +283,8 @@ void ReaderApp::drawPage(core::Framebuffer& fb)
     char pg[40];
     std::snprintf(pg, sizeof(pg), "%d / %d", page_ + 1, pag_.pageCount());
     const int pw = font_->measure(pg);
-    font_->draw(fb, (core::Framebuffer::kW - pw) / 2,
-                core::Framebuffer::kH - 6 - font_->descent(), pg, core::kBlack);
+    font_->draw(fb, (core::screenW() - pw) / 2,
+                core::screenH() - 6 - font_->descent(), pg, core::kBlack);
 }
 
 void ReaderApp::drawBody(core::Framebuffer& fb, int bx, int bw)
@@ -363,7 +363,7 @@ bool ReaderApp::View::onTouch(int x, int y, ui::TouchPhase phase)
     if (phase != ui::TouchPhase::Up) return true;
     if (std::abs(x - down_x_) > 40 || std::abs(y - down_y_) > 40) return true;  // drag, ignore
 
-    const int w = core::Framebuffer::kW;
+    const int w = core::screenW();
     if (x < w * 3 / 10)        app_->gotoPage(app_->page_ - 1);
     else if (x > w * 7 / 10)   app_->gotoPage(app_->page_ + 1);
     else                       app_->toggleBar();

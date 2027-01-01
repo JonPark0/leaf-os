@@ -29,14 +29,14 @@ void drawPowerOffScreen()
 {
     auto& dm = core::DisplayManager::instance();
     core::Framebuffer& fb = dm.fb();
-    fb.fillRect({0, 0, core::Framebuffer::kW, core::Framebuffer::kH}, core::kWhite);
+    fb.fillRect({0, 0, core::screenW(), core::screenH()}, core::kWhite);
 
     if (const gfx::IconSet* is = gfx::uiIcons()) {
         const gfx::Icon ic = is->find("book");
         if (ic) {
             const int s = 6;   // 24 px sheet -> 144 px
-            blitIconScaled(fb, ic, (core::Framebuffer::kW - ic.w * s) / 2,
-                           (core::Framebuffer::kH - ic.h * s) / 2, s);
+            blitIconScaled(fb, ic, (core::screenW() - ic.w * s) / 2,
+                           (core::screenH() - ic.h * s) / 2, s);
         }
     }
 

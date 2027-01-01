@@ -45,7 +45,7 @@ void Kernel::setUiFont(const gfx::Font* f)
 {
     ui_font_ = f;
     status_bar_.setFont(f);
-    status_bar_.setBounds({0, 0, Framebuffer::kW, ui::StatusBar::kHeight});
+    status_bar_.setBounds({0, 0, screenW(), ui::StatusBar::kHeight});
 }
 
 // --- app stack --------------------------------------------------------------
@@ -249,7 +249,7 @@ void Kernel::stepInput()
             // while the status bar shows (the reader's full-screen mode hides it).
             gesture_.setEnabled(Settings::instance().gesturesEnabled());
             gesture_.setZones(status_bar_.visible() ? ui::StatusBar::kHeight : 0,
-                              Framebuffer::kH);
+                              screenH());
             touch_screen_ = scr;
         } else if (scr != touch_screen_) {
             // The screen changed under the finger (an app closed itself, the

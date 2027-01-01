@@ -1,5 +1,7 @@
 /*
- * Portrait 480 x 800 framebuffer, one byte per pixel holding a gray level:
+ * The framebuffer, one byte per pixel holding a gray level. It is as wide and
+ * high as the turned screen (core/orientation.h), 480 x 800 or 800 x 480: the
+ * same number of bytes, so a turn only changes how they are read.
  *
  *   0 = white   1 = light gray   2 = dark gray   3 = black
  *
@@ -12,7 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "geometry.h"
+#include "orientation.h"
 
 namespace core {
 
@@ -20,29 +22,27 @@ enum Gray : uint8_t { kWhite = 0, kLight = 1, kDark = 2, kBlack = 3 };
 
 class Framebuffer {
 public:
-    static constexpr int kW = 480;
-    static constexpr int kH = 800;
-    static constexpr size_t kPixels = static_cast<size_t>(kW) * kH;
+    static constexpr size_t kPixels = static_cast<size_t>(kPanelW) * kPanelH;
 
     bool init();                       // allocates PSRAM; false on OOM
-    int width() const { return kW; }
-    int height() const { return kH; }
+    int width() const { return screenW(); }
+    int height() const { return screenH(); }
 
     uint8_t* data() { return buf_; }
     const uint8_t* data() const { return buf_; }
-    uint8_t* row(int y) { return buf_ + static_cast<size_t>(y) * kW; }
+    uint8_t* row(int y) { return buf_ + static_cast<size_t>(y) * width(); }
 
     void clear(uint8_t gray);
     void setPixel(int x, int y, uint8_t gray)
     {
-        if (static_cast<unsigned>(x) < kW && static_cast<unsigned>(y) < kH) {
-            buf_[static_cast<size_t>(y) * kW + x] = gray;
+        if (inside(x, y)) {
+            buf_[static_cast<size_t>(y) * width() + x] = gray;
         }
     }
     uint8_t pixel(int x, int y) const
     {
-        return (static_cast<unsigned>(x) < kW && static_cast<unsigned>(y) < kH)
-                   ? buf_[static_cast<size_t>(y) * kW + x]
+        return (inside(x, y))
+                   ? buf_[static_cast<size_t>(y) * width() + x]
                    : static_cast<uint8_t>(kWhite);
     }
     void fillRect(Rect r, uint8_t gray);
@@ -58,6 +58,8 @@ public:
     bool rectIsMono(Rect r) const;
 
 private:
+    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width() && y < height(); }
+
     uint8_t* buf_ = nullptr;
 };
 

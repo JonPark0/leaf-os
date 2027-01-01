@@ -53,12 +53,12 @@ void QuickSettingsApp::onCreate(const AppContext& ctx)
     // never past an equal share of the body, so all five stay on screen.
     const int top  = ui::metrics::bodyTop();
     const int lh   = have_font ? font->lineHeight() : 0;
-    const int fit  = (ui::metrics::kScreenH - ui::metrics::kMargin - top - (kRows - 1) * kGap) / kRows;
+    const int fit  = (ui::metrics::screenH() - ui::metrics::kMargin - top - (kRows - 1) * kGap) / kRows;
     const int rowH = std::min(std::max(kMinRowH, lh + kRowPad), fit);
     auto rowY = [&](int i) { return top + i * (rowH + kGap); };
 
     const int left  = ui::metrics::kMargin;
-    const int right = ui::metrics::kScreenW - ui::metrics::kMargin;   // control columns end here
+    const int right = ui::metrics::screenW() - ui::metrics::kMargin;   // control columns end here
     const int fullW = right - left;
 
     // 1. Brightness: name | - | NN% | +, the controls right-aligned. The value

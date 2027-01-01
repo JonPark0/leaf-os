@@ -1,5 +1,5 @@
 /*
- * Minimal retained-mode widget base. A widget owns a rectangle in portrait UI
+ * Minimal retained-mode widget base. A widget owns a rectangle in UI
  * coordinates, paints itself into the framebuffer, and may consume touch.
  * Repaint is driven by invalidate(), which bubbles a dirty rect to the Screen.
  */

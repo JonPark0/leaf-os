@@ -50,7 +50,7 @@ bool LuaApp::timedOut() const { return hal::sys::nowUs() > deadline_us_; }
 core::Rect LuaApp::busyBox()
 {
     constexpr int bw = 176, bh = 48;
-    return {core::Framebuffer::kW - bw - 14, core::Framebuffer::kH - bh - 14, bw, bh};
+    return {core::screenW() - bw - 14, core::screenH() - bh - 14, bw, bh};
 }
 
 void LuaApp::drawBusy(core::Framebuffer& fb) const
@@ -181,7 +181,7 @@ bool LuaApp::startRequest(const std::string& url, int timeout_ms, size_t max_bod
     if (!pending_) return false;
     // Show what the callback set up before the request (a "loading" line, as
     // the weather app does), with the chip over it.
-    screen_.invalidateRect({0, 0, core::Framebuffer::kW, core::Framebuffer::kH});
+    screen_.invalidateRect({0, 0, core::screenW(), core::screenH()});
     return true;
 }
 
@@ -233,7 +233,7 @@ void LuaApp::onCreate(const AppContext& ctx)
     App::onCreate(ctx);
     screen_.setBackground(core::kWhite);
 
-    view_.setBounds({0, 0, core::Framebuffer::kW, core::Framebuffer::kH});
+    view_.setBounds({0, 0, core::screenW(), core::screenH()});
     screen_.add(&view_);
 
     makeBackButton(back_, ctx);
@@ -440,7 +440,7 @@ void LuaApp::onSystemChanged()
 void LuaApp::paint(core::Framebuffer& fb)
 {
     if (!error_.empty()) {
-        fb.fillRect({0, 0, core::Framebuffer::kW, core::Framebuffer::kH}, core::kWhite);
+        fb.fillRect({0, 0, core::screenW(), core::screenH()}, core::kWhite);
         const gfx::Font* f = ctx_.ui_font;
         if (f && f->valid()) {
             int y = bodyTop();

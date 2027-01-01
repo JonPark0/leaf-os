@@ -145,8 +145,10 @@ add_test(NAME wifi COMMAND test_wifi)
 # core/orientation.h and the framebuffer that turns with it.
 add_executable(test_orientation
     test_main.cpp
-    test_orientation.cpp)
-target_include_directories(test_orientation PRIVATE ${CORE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+    test_orientation.cpp
+    ${CORE_DIR}/framebuffer.cpp)
+target_include_directories(test_orientation PRIVATE ${CORE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../main/hal
+                           ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(MSVC)
     target_compile_options(test_orientation PRIVATE /W4 /utf-8)

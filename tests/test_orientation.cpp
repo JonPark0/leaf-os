@@ -1,10 +1,15 @@
 // core/orientation.h: where a pixel of the turned screen is on the panel.
 #include <cmath>
+#include <cstdlib>
 
 #include "check.h"
+#include "framebuffer.h"
+#include "hal_sys.h"
 #include "orientation.h"
 
 using namespace core;
+
+void* hal::sys::allocLarge(size_t bytes) { return std::malloc(bytes); }
 
 namespace {
 constexpr Orientation kAll[] = {Orientation::Portrait, Orientation::Landscape,
@@ -74,4 +79,36 @@ TEST(upright_reads_up_the_screen)
     x = -9.8f; y = 0;
     toScreenAxes(Orientation::LandscapeFlipped, x, y);
     EXPECT_TRUE(near(x, 0) && near(y, -9.8f));
+}
+
+TEST(framebuffer_turns_with_the_screen)
+{
+    static Framebuffer fb;
+    EXPECT_TRUE(fb.init());
+    EXPECT_EQ(fb.width(), 480);
+    EXPECT_EQ(fb.height(), 800);
+
+    setOrientation(Orientation::Landscape);
+    EXPECT_EQ(fb.width(), 800);
+    EXPECT_EQ(fb.height(), 480);
+    auto black = [&] {
+        int n = 0;
+        for (int y = 0; y < fb.height(); ++y)
+            for (int x = 0; x < fb.width(); ++x) n += fb.pixel(x, y) == kBlack;
+        return n;
+    };
+    fb.clear(kWhite);
+    fb.setPixel(799, 479, kBlack);
+    EXPECT_EQ(fb.pixel(799, 479), kBlack);
+    fb.setPixel(800, 0, kBlack);
+    fb.setPixel(0, 480, kBlack);
+    EXPECT_EQ(black(), 1);
+
+    fb.clear(kWhite);
+    fb.fillRect({790, 470, 50, 50}, kBlack);
+    EXPECT_EQ(black(), 100);
+    fb.clear(kWhite);
+    fb.fillRect({900, 100, 50, 50}, kBlack);   // wholly outside: nothing drawn
+    EXPECT_EQ(black(), 0);
+    setOrientation(Orientation::Portrait);
 }

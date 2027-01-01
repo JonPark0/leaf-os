@@ -30,9 +30,9 @@ void MicPromptApp::onCreate(const AppContext& ctx)
     const int lh      = (font && font->valid()) ? font->lineHeight() : 0;
     const int buttonH = std::max(kMinButtonH, lh + kButtonPad);
     const int left    = ui::metrics::kMargin;
-    const int fullW   = ui::metrics::kScreenW - 2 * ui::metrics::kMargin;
+    const int fullW   = ui::metrics::screenW() - 2 * ui::metrics::kMargin;
     int y = ui::metrics::bodyTop() + kGap;
-    const int buttonY = ui::metrics::kScreenH - ui::metrics::kMargin - buttonH;
+    const int buttonY = ui::metrics::screenH() - ui::metrics::kMargin - buttonH;
 
     // The app's name on its own line; Label cuts it with "..." to fit.
     name_.setFont(font);
@@ -44,7 +44,7 @@ void MicPromptApp::onCreate(const AppContext& ctx)
 
     text_.setFont(font);
     text_.setAlign(ui::TextView::Align::Center);
-    text_.setBounds({0, y, ui::metrics::kScreenW, buttonY - kGap - y});
+    text_.setBounds({0, y, ui::metrics::screenW(), buttonY - kGap - y});
     text_.setLines({tr(MIC_ASK), "", tr(MIC_ASK_NOTE)});
     screen_.add(&text_);
 

@@ -29,9 +29,10 @@ void Framebuffer::clear(uint8_t gray)
 
 void Framebuffer::fillRect(Rect r, uint8_t gray)
 {
-    r = r.clampedTo(kW, kH);
+    r = r.clampedTo(width(), height());
+    if (r.empty()) return;
     for (int y = r.y; y < r.bottom(); ++y) {
-        std::memset(buf_ + static_cast<size_t>(y) * kW + r.x, gray, r.w);
+        std::memset(buf_ + static_cast<size_t>(y) * width() + r.x, gray, r.w);
     }
 }
 
@@ -49,7 +50,7 @@ void Framebuffer::blit1bpp(int x, int y, const uint8_t* bits, int w, int h, int 
 {
     for (int gy = 0; gy < h; ++gy) {
         const int py = y + gy;
-        if (static_cast<unsigned>(py) >= kH) continue;
+        if (py < 0 || py >= height()) continue;
         const uint8_t* srow = bits + static_cast<size_t>(gy) * stride_bytes;
         for (int gx = 0; gx < w; ++gx) {
             const bool on = (srow[gx >> 3] >> (7 - (gx & 7))) & 1;
@@ -64,9 +65,9 @@ void Framebuffer::blit1bpp(int x, int y, const uint8_t* bits, int w, int h, int 
 
 bool Framebuffer::rectIsMono(Rect r) const
 {
-    r = r.clampedTo(kW, kH);
+    r = r.clampedTo(width(), height());
     for (int y = r.y; y < r.bottom(); ++y) {
-        const uint8_t* p = buf_ + static_cast<size_t>(y) * kW + r.x;
+        const uint8_t* p = buf_ + static_cast<size_t>(y) * width() + r.x;
         for (int x = 0; x < r.w; ++x) {
             if (p[x] != kWhite && p[x] != kBlack) {
                 return false;

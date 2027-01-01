@@ -61,7 +61,7 @@ void FilesApp::onCreate(const AppContext& ctx)
     // Added after list_ so its white row-fill never paints over the message.
     empty_.setFont(ctx.ui_font);
     empty_.setText(tr(FILE_EMPTY));
-    empty_.setBounds({0, bodyTop() + 60, ui::metrics::kScreenW, 40});
+    empty_.setBounds({0, bodyTop() + 60, ui::metrics::screenW(), 40});
     empty_.setAlign(ui::Label::Align::Center);
     empty_.setVisible(false);
     screen_.add(&empty_);

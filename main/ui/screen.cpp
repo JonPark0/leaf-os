@@ -41,13 +41,13 @@ void Screen::setOverlay(Widget* w)
 
 void Screen::invalidateRect(core::Rect r)
 {
-    dirty_ = dirty_.unite(r.clampedTo(core::Framebuffer::kW, core::Framebuffer::kH));
+    dirty_ = dirty_.unite(r.clampedTo(core::screenW(), core::screenH()));
 }
 
 void Screen::invalidateAll()
 {
     full_repaint_ = true;
-    dirty_ = {0, 0, core::Framebuffer::kW, core::Framebuffer::kH};
+    dirty_ = {0, 0, core::screenW(), core::screenH()};
 }
 
 void Screen::handleTouch(int x, int y, TouchPhase phase)

@@ -53,7 +53,7 @@ void WifiApp::onCreate(const AppContext& ctx)
     rescan_.onClick([this] { startScan(); });
 
     list_.setFont(ctx.ui_font);
-    list_.setBounds({0, bodyTop() + 138, ui::metrics::kScreenW, ui::metrics::kScreenH - (bodyTop() + 138)});
+    list_.setBounds({0, bodyTop() + 138, ui::metrics::screenW(), ui::metrics::screenH() - (bodyTop() + 138)});
     list_.onSelect([this](int i) {
         if (i < 0 || i >= static_cast<int>(rows_.size())) return;
         const NetRow& r = rows_[i];
@@ -122,7 +122,7 @@ void WifiApp::onCreate(const AppContext& ctx)
     });
 
     kb_.setFont(ctx.ui_font);
-    kb_.setBounds({0, ui::metrics::kScreenH - 300, ui::metrics::kScreenW, 300});
+    kb_.setBounds({0, ui::metrics::screenH() - 300, ui::metrics::screenW(), 300});
     kb_.onChar([this](uint32_t cp) { pw_field_.insertUtf8(cp); });
     kb_.onBackspace([this] { pw_field_.backspace(); });
     kb_.onEnter([this] { joinSelected(pw_field_.text()); });

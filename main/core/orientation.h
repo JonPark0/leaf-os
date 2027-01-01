@@ -81,7 +81,7 @@ inline std::atomic<Orientation> g_orientation{Orientation::Portrait};
 
 // The current orientation. Only DisplayManager::beginTurn sets it (and tests):
 // the render task must not be packing the framebuffer when it changes.
-inline Orientation orientation() { return detail::g_orientation.load(); }
+inline Orientation orientation() { return detail::g_orientation.load(std::memory_order_relaxed); }
 inline void setOrientation(Orientation o) { detail::g_orientation.store(o); }
 
 inline int screenW() { return widthOf(orientation()); }

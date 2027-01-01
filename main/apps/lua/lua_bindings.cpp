@@ -47,14 +47,14 @@ uint8_t ink_arg(lua_State* L, int idx)
     return static_cast<uint8_t>(v);
 }
 
-int g_w(lua_State* L)  { lua_pushinteger(L, core::Framebuffer::kW); return 1; }
-int g_h(lua_State* L)  { lua_pushinteger(L, core::Framebuffer::kH); return 1; }
+int g_w(lua_State* L)  { lua_pushinteger(L, core::screenW()); return 1; }
+int g_h(lua_State* L)  { lua_pushinteger(L, core::screenH()); return 1; }
 
 int g_clear(lua_State* L)
 {
     core::Framebuffer* fb = fb_or_err(L);
     const uint8_t ink = (lua_gettop(L) >= 1) ? ink_arg(L, 1) : static_cast<uint8_t>(core::kWhite);
-    fb->fillRect({0, 0, core::Framebuffer::kW, core::Framebuffer::kH}, ink);
+    fb->fillRect({0, 0, core::screenW(), core::screenH()}, ink);
     return 0;
 }
 

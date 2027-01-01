@@ -32,7 +32,7 @@ void SysInfoApp::onCreate(const AppContext& ctx)
     const int top = bodyTop();
     body_.setFont(ctx.ui_font);
     body_.setAlign(ui::TextView::Align::Center);
-    body_.setBounds({0, top + 8, ui::metrics::kScreenW, 352});
+    body_.setBounds({0, top + 8, ui::metrics::screenW(), 352});
     screen_.add(&body_);
 
     const int cy = top + 372;
@@ -65,7 +65,7 @@ void SysInfoApp::onCreate(const AppContext& ctx)
     hwtest_.setFont(ctx.ui_font);
     hwtest_.setLabel(tr(SYS_HWTEST));
     hwtest_.setBounds({ui::metrics::kMargin, cy + 2 * (rowH + rowGap),
-                       ui::metrics::kScreenW - 2 * ui::metrics::kMargin, rowH});
+                       ui::metrics::screenW() - 2 * ui::metrics::kMargin, rowH});
     hwtest_.onClick([this] {
         if (ctx_.push) ctx_.push(new HwTestApp());
     });

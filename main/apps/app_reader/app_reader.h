@@ -60,7 +60,7 @@ private:
     void closeSettings();
     void applySettings();          // pull popup_ values, reload font, repaginate
     void repaginate();             // rebuild the page table, keep reading position
-    int  boxW() const { return core::Framebuffer::kW - 2 * margin_; }
+    int  boxW() const { return core::screenW() - 2 * margin_; }
     // Reading-position sidecar. Dot-prefixed on the file name so the file
     // manager (which hides ".*" entries) never shows it next to the book.
     std::string posPath() const

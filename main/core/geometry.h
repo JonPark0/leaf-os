@@ -1,6 +1,6 @@
 /*
- * Shared integer rectangle type. UI coordinates are portrait: x in [0,480),
- * y in [0,800), origin top-left (matches the touch controller).
+ * Shared integer rectangle type. UI coordinates are the turned screen's
+ * (core/orientation.h): origin top-left, 480 x 800 or 800 x 480.
  */
 #pragma once
 

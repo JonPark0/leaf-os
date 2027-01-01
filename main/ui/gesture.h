@@ -73,7 +73,7 @@ private:
     // next touch.
     bool enabled_  = true;                    // the setting is on by default
     int  strip_h_  = 0;
-    int  screen_h_ = core::Framebuffer::kH;
+    int  screen_h_ = core::screenH();
 
     // The touch in progress.
     Mode    mode_    = Mode::Idle;
