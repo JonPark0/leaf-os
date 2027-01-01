@@ -34,6 +34,11 @@ public:
     void invalidateRect(core::Rect r);
     void invalidateAll();                      // full repaint + quality refresh
 
+    // Logs every visible widget that is not wholly on the screen. The kernel
+    // calls it after an app placed its widgets; web/tests/orientation.cjs fails
+    // on the line.
+    void warnOutside(const char* app_id) const;
+
     void handleTouch(int x, int y, TouchPhase phase);
 
     // Optional key handling; return true to stop the kernel's default action

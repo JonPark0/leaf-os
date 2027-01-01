@@ -482,3 +482,16 @@ TEST(gesture_reset_leaves_the_next_touch_alone)
     EXPECT_EQ(r.up(240, kBandTop - GestureArbiter::kTriggerPx), Gesture::SwipeUp);
     EXPECT_STREQ(trace(r.out), "");
 }
+
+TEST(gestures_at_480_high)
+{
+    // The screen turned to landscape: the band moves with the bottom edge.
+    Rig r;
+    r.g.setZones(34, 480);
+    r.down(400, 470);
+    r.move(400, 430);
+    EXPECT_EQ(r.up(400, 400), Gesture::SwipeUp);
+    r.out.clear();
+    EXPECT_EQ(r.down(400, 430), Gesture::None);
+    EXPECT_STREQ(trace(r.out), "D400,430");
+}

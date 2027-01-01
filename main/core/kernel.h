@@ -22,6 +22,7 @@
 
 #include "gesture.h"
 #include "hal_touch.h"
+#include "orientation.h"
 #include "screen.h"
 #include "ssd1677.h"
 #include "status_bar.h"
@@ -58,6 +59,10 @@ public:
     int  appDepth() const { return static_cast<int>(stack_.size()); }
     // The foreground app, or nullptr before setRootApp().
     apps::App* topApp() const { return stack_.empty() ? nullptr : stack_.back(); }
+
+    // How the user wants the screen turned. Applied at the top of a tick with no
+    // finger down; an app that does not support landscape stays in portrait.
+    void setWantedOrientation(Orientation o) { wanted_ = o; }
 
     // Direct-screen mode (no app stack) — used by bring-up tests only.
     void setScreen(ui::Screen* s) { direct_screen_ = s; }
@@ -98,10 +103,19 @@ private:
 
     void attachOverlay();  // point the status bar at the active screen
 
+    // The screen as `app` needs it, before the app is created, placed or
+    // resumed. Returns true if it turned; stepInput ends the turn once the
+    // whole screen is painted.
+    bool turnFor(const apps::App* app);
+    void layOut(apps::App* app);       // onLayout, if the size changed since the last
+    void applyOrientation();           // turn under the app that is open
+
     std::vector<apps::App*> stack_;
     apps::App* pending_push_ = nullptr;
     bool       pending_pop_  = false;
     bool       pending_home_ = false;
+    Orientation wanted_ = Orientation::Portrait;
+    bool       turning_ = false;   // between beginTurn and the repaint
     const gfx::Font* ui_font_ = nullptr;
     ui::Screen* direct_screen_ = nullptr;
     ui::StatusBar status_bar_;

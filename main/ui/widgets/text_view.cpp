@@ -28,6 +28,16 @@ void TextView::setPage(int p)
     invalidate();
 }
 
+void TextView::onResized(core::Rect)
+{
+    // lines_ still holds the layout at the old size; layout() is lazy.
+    if (!laid_out_ || page_ == 0 || page_ >= static_cast<int>(starts_.size())) return;
+    const std::vector<text::Line> old_lines = std::move(lines_);
+    const size_t first = starts_[static_cast<size_t>(page_)];
+    layout();
+    page_ = text::pageHolding(old_lines, first, lines_, starts_);
+}
+
 core::Rect TextView::textRect() const
 {
     core::Rect r = bounds_;

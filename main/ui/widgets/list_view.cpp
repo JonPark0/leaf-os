@@ -7,6 +7,7 @@
 #include "iconset.h"
 #include "pager.h"
 #include "text_draw.h"
+#include "text_wrap.h"
 
 namespace ui {
 
@@ -34,9 +35,12 @@ int ListView::rowHeight() const
     return font_ && font_->valid() ? font_->lineHeight() + 14 + s_row_pad : 30;
 }
 
-int ListView::rowsPerPage() const
+int ListView::rowsIn(int h) const { return std::max(1, h / rowHeight()); }
+int ListView::rowsPerPage() const { return rowsIn(bounds_.h); }
+
+void ListView::onResized(core::Rect old)
 {
-    return std::max(1, bounds_.h / rowHeight());
+    page_ = pageAfterResize(page_, rowsIn(old.h), rowsPerPage());
 }
 
 int ListView::pageCount() const

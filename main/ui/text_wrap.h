@@ -12,6 +12,17 @@
 #include <string>
 #include <vector>
 
+namespace ui {
+
+// The page that still shows the first row of `page` after the number of rows
+// per page changed (a list whose height changed).
+inline int pageAfterResize(int page, int old_rpp, int new_rpp)
+{
+    return new_rpp > 0 ? page * old_rpp / new_rpp : 0;
+}
+
+}  // namespace ui
+
 namespace ui::text {
 
 // Width in px of the first `len` bytes of `s`.
@@ -42,6 +53,11 @@ size_t fitPrefix(const std::string& s, int avail, int suffix_w, const Measure& m
 // after a prefix `prefix_w` px wide: 0 if all of it fits, otherwise the start
 // of the longest suffix (on a UTF-8 boundary) that leaves room for the prefix.
 size_t fitSuffixStart(const std::string& s, int avail, int prefix_w, const Measure& measure);
+
+// The page of `lines` (starting at `starts`) that shows the text `old_line` of
+// `old_lines` began with. Both are wraps of the same paragraphs, at two widths.
+int pageHolding(const std::vector<Line>& old_lines, size_t old_line,
+                const std::vector<Line>& lines, const std::vector<size_t>& starts);
 
 // Byte length of the UTF-8 sequence that starts with `lead`.
 inline int u8len(unsigned char lead) { return lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4; }
