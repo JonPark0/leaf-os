@@ -51,7 +51,8 @@ Taps keep working everywhere. 설정 → 제스처 / Gestures turns both off. Th
 
 Orientation steps through portrait, landscape (the device's right edge up) and
 landscape flipped (its left edge up). 설정 → 화면 / 글꼴 has it too. Every system
-screen turns; the reader and the Lua apps stay in portrait for now.
+screen and the reader turn; the reader keeps your place. The Lua apps stay in
+portrait for now.
 
 ## Books and the reader
 

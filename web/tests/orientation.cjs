@@ -195,6 +195,14 @@ class Device {
     await this.tap(200, top + (i % rpp) * rowH + rowH / 2);
   }
 
+  // Where the shelf lists a book: by name, but the last one read comes first.
+  bookRow(name) {
+    return this.page.evaluate(book => {
+      const all = window.leafModule.FS.readdir('/sd/Books');
+      return all.includes(`.${book}.pos`) ? 0 : all.filter(n => /^[^.].*\.(epub|txt)$/i.test(n)).sort().indexOf(book);
+    }, name);
+  }
+
   // A key of the on-screen keyboard's lowercase layer (ui/widgets/keyboard.cpp).
   async key(ch) {
     const kb = wide(this) ? { y: 190, h: 290 } : { y: 500, h: 300 };
@@ -275,12 +283,32 @@ const micQuestion = async d => {
   await pause(400);
 };
 
+const openBook = async (d, name) => {
+  await d.opens('reader', () => d.tile(BOOKS));
+  const from = await d.mark();
+  await d.opens('reader-view', async () => d.row(await d.bookRow(name)));
+  await d.waitLog(/page \d+\/\d+/, from);
+};
+const readerMenu = async d => {
+  await openBook(d, 'example_ko.epub');
+  await d.tap(d.w / 2, d.h / 2);                             // the bar, Back and Settings
+  await pause(300);
+};
+const readerSettings = async d => {
+  await readerMenu(d);
+  await d.tap(d.w - 60, STATUS_H + 29);
+  await pause(300);
+};
+
 // name, how to reach it from home, and whether it turns to landscape.
 const SCREENS = [
   ['home', async () => {}, true],
   ['quick', quick, true],
   ['settings', settings, true],
   ['books', d => d.opens('reader', () => d.tile(BOOKS)), true],
+  ['reader', d => openBook(d, 'example_ko.epub'), true],
+  ['reader_menu', readerMenu, true],
+  ['reader_settings', readerSettings, true],
   ['files', d => d.opens('files', () => d.tile(FILES)), true],
   ['store', async d => { await d.opens('store', () => d.tile(STORE)); await pause(700); }, true],
   ['store_detail', storeDetail, true],
@@ -409,9 +437,70 @@ async function passwordCase(browser, url, from) {
   if (after !== before) throw new Error('the password changed in the turn');
 }
 
+// The reader keeps its place: after a turn the page holds the text that opened
+// the page before it, and turning back gives the same page.
+async function readerCase(browser, url, from) {
+  const d = await Device.open(browser, url, { orient: from });
+  const where = async mark => {
+    const m = await d.waitLog(/page (\d+)\/(\d+), text (\d+)\.\.(\d+)/, mark);
+    return { page: +m[1], of: +m[2], begin: +m[3], end: +m[4] };
+  };
+  const turnTo = async setting => {
+    const mark = await d.mark();
+    await quick(d);
+    for (; d.setting !== setting; d.setting = (d.setting + 1) % 3) {
+      await d.tap(...orientButton(d));
+      await pause(1000);
+      d.orient = (d.setting + 1) % 3;
+    }
+    await d.sync();
+    await d.back();
+    return where(mark);
+  };
+  let mark = await d.mark();
+  await openBook(d, 'example_ko.epub');
+  const first = await where(mark);
+  for (let i = 0; i < 4; ++i) { await d.tap(d.w - 40, d.h / 2); await pause(150); }
+  await d.tap(d.w / 2, d.h / 2);
+  await pause(300);
+  const before = await d.body();
+  const turned = await turnTo(from ? 0 : 1);
+  if (turned.of === first.of) throw new Error('the book was not laid out again');
+  const pos = Number(await d.page.evaluate(
+    () => window.leafModule.FS.readFile('/sd/Books/.example_ko.epub.pos', { encoding: 'utf8' })));
+  if (!(pos > 0 && turned.begin <= pos && pos < turned.end))
+    throw new Error(`the text at ${pos} is not on the page, ${turned.begin}..${turned.end}`);
+  const back = await turnTo(from);
+  if (back.page !== first.page + 4 || back.begin !== pos) throw new Error(`back on page ${back.page}, not ${first.page + 4}`);
+  await pause(300);
+  if (await d.body() !== before) throw new Error('the page looks different after turning back');
+  await d.context.close();
+}
+
+// The reader's settings panel stays open through a turn, in its new place.
+async function panelCase(browser, url) {
+  const seen = await Promise.all([0, 1].map(async orient => {
+    const d = await Device.open(browser, url, { orient });
+    await readerSettings(d);
+    if (orient === 0) {
+      await quick(d);
+      await d.tap(...orientButton(d));
+      await pause(1000);
+      d.setting = 1;
+      await d.sync();
+      await d.back();
+      await pause(300);
+    }
+    const body = await d.body();
+    await d.context.close();
+    return body;
+  }));
+  if (seen[0] !== seen[1]) throw new Error('the panel is not as when opened in landscape');
+}
+
 // A tap before the panel shows the turned screen is aimed at the old one: on a
 // 180-degree turn it would land on Settings.
-async function quickTapCase(browser, url) {
+async function quickTapCase(browser, url, tries = 5) {
   const d = await Device.open(browser, url, { orient: 1 });
   await quick(d);
   const from = await d.mark();
@@ -419,7 +508,15 @@ async function quickTapCase(browser, url) {
   await d.tap(300, 236);
   await pause(1200);
   const text = (await d.log()).slice(from);
-  if (/push|pop/.test(text)) throw new Error('the second tap reached a control of the new layout');
+  // On a busy machine the second tap can come after the new screen shows. Then
+  // it is a fair tap and says nothing here.
+  const late = /screen 800x480.*flush.*touch down/s.test(text);
+  if (!late && /push|pop/.test(text)) throw new Error('the second tap reached a control of the new layout');
+  if (late) {
+    await d.context.close();
+    if (tries === 1) throw new Error('this machine is too slow for the check: the second tap always came late');
+    return quickTapCase(browser, url, tries - 1);
+  }
   if (await stored(d) !== 'i:2') throw new Error(`stored ${await stored(d)}, not i:2`);
   d.setting = 2;
   await d.sync();
@@ -449,18 +546,26 @@ async function main() {
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
   const one = async (name, fn) => { try { await fn(); report(name); } catch (e) { report(name, e); } };
-  await Promise.all([
-    walk(browser, url, { setting: 0, drawn: 0 }),
-    walk(browser, url, { setting: 1, drawn: 1 }),
-    walk(browser, url, { setting: 2, drawn: 2 }),
-    one('turning in quick settings', () => turnCase(browser, url)),
+  const jobs = [
+    () => walk(browser, url, { setting: 0, drawn: 0 }),
+    () => walk(browser, url, { setting: 1, drawn: 1 }),
+    () => walk(browser, url, { setting: 2, drawn: 2 }),
+    () => one('turning in quick settings', () => turnCase(browser, url)),
     // (Its tap is placed for the built-in font's row height.)
-    FONT ? null : one('a quick second tap', () => quickTapCase(browser, url)),
-    one('a password survives turning to landscape', () => passwordCase(browser, url, 0)),
-    one('a password survives turning to portrait', () => passwordCase(browser, url, 2)),
-    one('a list keeps its page', () => pageCase(browser, url)),
-    one('the setting', () => settingCase(browser, url)),
-  ].filter(Boolean).map(p => p.catch(e => report('run', e))));
+    FONT ? null : () => one('a quick second tap', () => quickTapCase(browser, url)),
+    () => one('a password survives turning to landscape', () => passwordCase(browser, url, 0)),
+    () => one('a password survives turning to portrait', () => passwordCase(browser, url, 2)),
+    () => one('the reader keeps its place from portrait', () => readerCase(browser, url, 0)),
+    () => one('the reader keeps its place from landscape', () => readerCase(browser, url, 1)),
+    () => one('the reader panel stays open', () => panelCase(browser, url)),
+    () => one('a list keeps its page', () => pageCase(browser, url)),
+    () => one('the setting', () => settingCase(browser, url)),
+  ].filter(Boolean);
+  // A few at a time: the firmware misses taps when the machine cannot keep up.
+  const worker = async () => {
+    for (let job; (job = jobs.shift());) await job().catch(e => report('run', e));
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
   await browser.close();
   server.close();
   process.exit(failures ? 1 : 0);

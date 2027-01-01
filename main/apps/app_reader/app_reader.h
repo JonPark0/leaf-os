@@ -29,6 +29,9 @@ public:
     explicit ReaderApp(std::string path) : path_(std::move(path)) {}
 
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
+    void onTick() override;
     void onResume() override;
     void onPause() override;
     void onDestroy() override;
@@ -51,7 +54,7 @@ private:
     void drawBody(core::Framebuffer& fb, int bx, int bw);   // may return early
     void gotoPage(int p);
     void toggleBar();
-    void loadAndPaginate();
+    void load();                   // parse the book, read the saved position
     void savePos(bool force);
 
     void scanFontSizes();          // enumerate /sd/fonts/*.m5f
@@ -59,8 +62,11 @@ private:
     void openSettings();
     void closeSettings();
     void applySettings();          // pull popup_ values, reload font, repaginate
+    void requestLayout();          // repaginate(), for a slow book after a "loading" page
     void repaginate();             // rebuild the page table, keep reading position
+    gfx::PageMetrics pageMetrics() const;
     int  boxW() const { return core::screenW() - 2 * margin_; }
+    int  boxH() const;
     // Reading-position sidecar. Dot-prefixed on the file name so the file
     // manager (which hides ".*" entries) never shows it next to the book.
     std::string posPath() const
@@ -92,10 +98,13 @@ private:
     int  line_extra_ = 0;
 
     int  page_ = 0;
+    uint32_t anchor_ = 0;         // start of the page last turned to: what a new layout must show
+    int  paginate_ms_ = 0;        // how long the last pagination took
+    int  layout_in_ticks_ = -1;   // > 0: "loading" shows, repaginate after it
     int  turns_since_save_ = 0;
     bool bar_hidden_ = true;
     bool ok_ = false;
-    bool layout_dirty_ = false;   // a setting changed; repaginate on popup close
+    bool layout_dirty_ = false;   // a setting changed since the last pagination
 };
 
 }  // namespace apps

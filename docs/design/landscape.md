@@ -8,8 +8,8 @@ nav_title: "Landscape"
 # Landscape on every screen
 
 Status: approved, 2027-01-01. Built so far: stages 1 (the turn, the setting
-without Auto, the emulator, home, quick settings and the list screens) and 2 (the remaining
-system screens).
+without Auto, the emulator, home, quick settings and the list screens), 2 (the
+remaining system screens) and 3 (the reader).
 
 ## Goal
 
@@ -113,7 +113,7 @@ the last one is ready; Lua apps keep it (section 5).
 | Store details, update | text on the left, buttons on the right, the progress and error line across the bottom |
 | Wi-Fi password | field and buttons in one row above a 290 px keyboard |
 | Power, microphone question | centred; same controls |
-| Reader | one column over the full width; text height is the screen height minus 60 |
+| Reader | one column over the full width; the text ends above the page number |
 | Reader settings panel | 400 x 320 already fits |
 
 The reader paginates again on a turn and returns to the text it showed, as it

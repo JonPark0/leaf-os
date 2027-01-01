@@ -17,6 +17,7 @@
 #include "i18n.h"
 #include "kernel.h"
 #include "lang_pack.h"
+#include "metrics.h"
 #include "settings.h"
 #include "text_layout.h"
 #include "txt_parser.h"
@@ -29,8 +30,10 @@ constexpr char TAG[] = "app_reader";
 
 // Vertical content box is fixed (the status bar overlays the reserved strip);
 // only the horizontal margin is user-adjustable.
-constexpr int kBoxY = 44, kBoxH = 740;
+constexpr int kBoxY = 44;
 constexpr int kSaveEvery = 8;   // page turns between sidecar writes
+constexpr int kSlowMs = 700;    // a pagination this long gets a "loading" page first
+constexpr int kPaintTicks = 3;  // let it paint ...
 
 // Script tag for the body font — follows the active language pack's "# font"
 // so a book renders in the same script as the UI.
@@ -47,7 +50,6 @@ void ReaderApp::onCreate(const AppContext& ctx)
 {
     App::onCreate(ctx);
     screen_.setBackground(core::kWhite);
-    view_.setBounds({0, 0, core::screenW(), core::screenH()});
     screen_.add(&view_);
 
     core::Settings& s = core::Settings::instance();
@@ -66,7 +68,6 @@ void ReaderApp::onCreate(const AppContext& ctx)
 
     settings_btn_.setFont(ctx.ui_font);
     settings_btn_.setLabel(tr(APP_SETTINGS));
-    settings_btn_.setBounds({core::screenW() - 8 - 104, ui::StatusBar::kHeight + 8, 104, 42});
     settings_btn_.onClick([this] { openSettings(); });
     settings_btn_.setVisible(!bar_hidden_);
     screen_.add(&settings_btn_);
@@ -75,13 +76,35 @@ void ReaderApp::onCreate(const AppContext& ctx)
     // full-screen bounds, captures every tap while shown. (The Screen's single
     // overlay slot is reserved by the kernel for the status bar.)
     popup_.setFont(ctx.ui_font);
-    popup_.setBounds({0, 0, core::screenW(), core::screenH()});
     popup_.onChange([this] { applySettings(); });
     popup_.onClose([this] { closeSettings(); });
     popup_.setVisible(false);
     screen_.add(&popup_);
 
-    loadAndPaginate();
+    load();
+}
+
+void ReaderApp::onLayout()
+{
+    const core::Rect full{0, 0, core::screenW(), core::screenH()};
+    view_.setBounds(full);
+    popup_.setBounds(full);
+    back_.setBounds(ui::metrics::backButton());
+    settings_btn_.setBounds({full.w - 8 - 104, ui::StatusBar::kHeight + 8, 104, 42});
+
+    const gfx::PageMetrics& now = pag_.metrics();
+    const gfx::PageMetrics want = pageMetrics();
+    if (pag_.pageCount() > 0 && !layout_dirty_ && now.width == want.width && now.height == want.height)
+        layout_in_ticks_ = -1;      // turned back before the other layout was made
+    else
+        requestLayout();
+}
+
+void ReaderApp::onTick()
+{
+    // ... and reach the panel before blocking.
+    if (layout_in_ticks_ > 1) --layout_in_ticks_;
+    else if (layout_in_ticks_ == 1 && !core::DisplayManager::instance().hasPending()) repaginate();
 }
 
 void ReaderApp::onResume()
@@ -149,7 +172,7 @@ bool ReaderApp::loadFontPx(int px)
     return true;
 }
 
-void ReaderApp::loadAndPaginate()
+void ReaderApp::load()
 {
     ok_ = false;
     FILE* f = std::fopen(path_.c_str(), "rb");
@@ -176,17 +199,7 @@ void ReaderApp::loadAndPaginate()
 
     if (!font_ || !font_->valid()) { ESP_LOGE(TAG, "no usable font"); return; }
 
-    gfx::PageMetrics m;
-    m.width = boxW();
-    m.height = kBoxH;
-    m.line_extra = line_extra_;
-    const int64_t t0 = hal::sys::nowUs();
-    pag_.paginate(*book_, *font_, m);
-    ESP_LOGI(TAG, "paginate: %d pages in %lld ms",
-             pag_.pageCount(), (hal::sys::nowUs() - t0) / 1000);
-
     // Restore saved reading position (migrating a pre-dot sidecar if present).
-    uint32_t off = 0;
     bool legacy = false;
     FILE* pf = std::fopen(posPath().c_str(), "r");
     if (!pf) {
@@ -195,34 +208,56 @@ void ReaderApp::loadAndPaginate()
     }
     if (pf) {
         long v = 0;
-        if (std::fscanf(pf, "%ld", &v) == 1 && v >= 0) off = static_cast<uint32_t>(v);
+        if (std::fscanf(pf, "%ld", &v) == 1 && v >= 0) anchor_ = static_cast<uint32_t>(v);
         std::fclose(pf);
     }
     // FatFs can't safely unlink an open file; drop the old sidecar after close.
     if (legacy) std::remove(legacyPosPath().c_str());
-    page_ = pag_.pageForOffset(off);
     ok_ = true;
-    ESP_LOGI(TAG, "'%s': %u runs, %d pages, resume %d/%d, font %s%d",
+    ESP_LOGI(TAG, "'%s': %u runs, font %s%d",
              book_->title().c_str(), static_cast<unsigned>(book_->runCount()),
-             pag_.pageCount(), page_ + 1, pag_.pageCount(),
              font_px_ ? "" : "embedded ", font_px_);
+}
+
+int ReaderApp::boxH() const
+{
+    // Landscape has no line to spare: end the text above the page number.
+    if (ui::metrics::isLandscape() && font_ && font_->valid())
+        return core::screenH() - kBoxY - 10 - font_->lineHeight();
+    return core::screenH() - 60;
+}
+
+gfx::PageMetrics ReaderApp::pageMetrics() const
+{
+    gfx::PageMetrics m;
+    m.width = boxW();
+    m.height = boxH();
+    m.line_extra = line_extra_;
+    return m;
+}
+
+void ReaderApp::requestLayout()
+{
+    if (paginate_ms_ <= kSlowMs) { repaginate(); return; }
+    layout_in_ticks_ = kPaintTicks;
+    screen_.invalidateAll();
 }
 
 void ReaderApp::repaginate()
 {
+    layout_in_ticks_ = -1;
+    layout_dirty_ = false;
     if (!ok_ || !book_ || !font_ || !font_->valid()) return;
-    const uint32_t saved = pag_.page(page_).offset;   // capture BEFORE re-layout
 
-    gfx::PageMetrics m;
-    m.width = boxW();
-    m.height = kBoxH;
-    m.line_extra = line_extra_;
     const int64_t t0 = hal::sys::nowUs();
-    pag_.paginate(*book_, *font_, m);
-    ESP_LOGI(TAG, "repaginate: %d pages in %lld ms",
-             pag_.pageCount(), (hal::sys::nowUs() - t0) / 1000);
+    pag_.paginate(*book_, *font_, pageMetrics());
+    paginate_ms_ = static_cast<int>((hal::sys::nowUs() - t0) / 1000);
 
-    page_ = pag_.pageForOffset(saved);
+    page_ = pag_.pageForOffset(anchor_);
+    const int n = pag_.pageCount();
+    const long end = page_ + 1 < n ? static_cast<long>(pag_.page(page_ + 1).offset) : -1;
+    ESP_LOGI(TAG, "paginate %dx%d: %d ms, page %d/%d, text %u..%ld", boxW(), boxH(), paginate_ms_,
+             page_ + 1, n, n ? static_cast<unsigned>(pag_.page(page_).offset) : 0u, end);
     screen_.invalidateAll();
 }
 
@@ -240,8 +275,8 @@ void ReaderApp::openSettings()
 void ReaderApp::closeSettings()
 {
     popup_.setVisible(false);
-    if (layout_dirty_) { layout_dirty_ = false; repaginate(); }  // repaginate() invalidates
-    else               { screen_.invalidateAll(); }
+    if (layout_dirty_) requestLayout();   // invalidates
+    else               screen_.invalidateAll();
     core::DisplayManager::instance().holdFullRefresh(false);
 }
 
@@ -272,6 +307,12 @@ void ReaderApp::drawPage(core::Framebuffer& fb)
     if (!ok_ || !font_ || !font_->valid() || pag_.pageCount() == 0) {
         if (font_ && font_->valid())
             font_->draw(fb, bx, kBoxY + font_->ascent(), tr(READER_OPEN_FAIL), core::kBlack);
+        return;
+    }
+
+    if (layout_in_ticks_ > 0) {
+        const char* text = tr(LUA_LOADING);
+        font_->draw(fb, (core::screenW() - font_->measure(text)) / 2, core::screenH() / 2, text, core::kBlack);
         return;
     }
 
@@ -309,7 +350,7 @@ void ReaderApp::drawBody(core::Framebuffer& fb, int bx, int bw)
             const int ry = y + pag_.metrics().rule_gap;
             fb.fillRect({bx + 40, ry, bw - 80, 2}, core::kBlack);
             y += rule_h;
-            if (y > kBoxY + kBoxH) break;
+            if (y > kBoxY + boxH()) break;
             continue;
         }
 
@@ -319,7 +360,7 @@ void ReaderApp::drawBody(core::Framebuffer& fb, int bx, int bw)
             if (nextp && ri == nextp->run && li >= static_cast<int>(nextp->line)) {
                 return;  // reached the next page's start
             }
-            if (y + lh > kBoxY + kBoxH) return;
+            if (y + lh > kBoxY + boxH()) return;
             const int len = static_cast<int>(lines[li].end - lines[li].begin);
             font_->draw(fb, bx, y + font_->ascent(), lines[li].begin, core::kBlack, len);
             y += lh;
@@ -331,8 +372,9 @@ void ReaderApp::gotoPage(int p)
 {
     if (p < 0) p = 0;
     if (p >= pag_.pageCount()) p = pag_.pageCount() - 1;
-    if (p == page_) return;
+    if (p < 0 || p == page_) return;
     page_ = p;
+    anchor_ = pag_.page(p).offset;
     if (++turns_since_save_ >= kSaveEvery) savePos(false);
     screen_.invalidateAll();
 }
@@ -352,7 +394,7 @@ void ReaderApp::savePos(bool force)
     if (!force && turns_since_save_ < kSaveEvery) return;
     turns_since_save_ = 0;
     if (FILE* pf = std::fopen(posPath().c_str(), "w")) {
-        std::fprintf(pf, "%u\n", static_cast<unsigned>(pag_.page(page_).offset));
+        std::fprintf(pf, "%u\n", static_cast<unsigned>(anchor_));
         std::fclose(pf);
     }
 }
@@ -360,7 +402,7 @@ void ReaderApp::savePos(bool force)
 bool ReaderApp::View::onTouch(int x, int y, ui::TouchPhase phase)
 {
     if (phase == ui::TouchPhase::Down) { down_x_ = x; down_y_ = y; return true; }
-    if (phase != ui::TouchPhase::Up) return true;
+    if (phase != ui::TouchPhase::Up || app_->layout_in_ticks_ > 0) return true;
     if (std::abs(x - down_x_) > 40 || std::abs(y - down_y_) > 40) return true;  // drag, ignore
 
     const int w = core::screenW();
