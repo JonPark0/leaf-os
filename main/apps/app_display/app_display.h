@@ -14,7 +14,8 @@
 namespace apps {
 
 // "화면 / 글꼴" sub-page: −/+ steppers for front-light brightness plus the
-// system (UI) and reader font faces and sizes, and a restore-defaults button.
+// system (UI) and reader font faces and sizes, the screen orientation, and a
+// restore-defaults button.
 // Brightness is applied live; font choices are saved to core::Settings — the
 // reader font picks up on next open, the system font on next boot (a restart
 // row then appears in the Settings list).
@@ -22,6 +23,9 @@ class DisplayApp : public PageApp {
 public:
     DisplayApp() : PageApp("display") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
+    void onResume() override { refresh(); }   // quick settings may have changed a value
 
 private:
     enum Row { kBright, kUiFamily, kUiSize, kReadFamily, kReadSize, kRowCount };
@@ -37,6 +41,8 @@ private:
     std::array<ui::Button, kRowCount> plus_;
     ui::Label    pad_name_;
     ui::Checkbox pad_;
+    ui::Label    orient_name_;
+    ui::Button   orient_;
     ui::Button   defaults_;
     ui::Label    note_;
 

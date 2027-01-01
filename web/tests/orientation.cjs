@@ -59,6 +59,7 @@ const BODY_TOP = STATUS_H + 60;
 // A list row: the font's line height (about 28 at 22 px), 14, and the 12 of
 // extra row padding that Korean and English have on.
 let rowH = 28 + 14 + 12;
+const wide = d => d.w > d.h;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 class Device {
@@ -99,11 +100,16 @@ class Device {
       await d.waitLog(/UI font: /, 0, 30000);
       await d.waitLog(/home ready/, 0, 30000);
     }
-    for (d.drawn = 0; d.drawn < drawn; ++d.drawn) await d.page.click('#rotate');
+    await d.draw(drawn);
     d.setting = orient || 0;
     await pause(500);
     await d.sync();
     return d;
+  }
+
+  // Have a freshly loaded page draw the device turned.
+  async draw(how) {
+    for (this.drawn = 0; this.drawn < how; ++this.drawn) await this.page.click('#rotate');
   }
 
   // An app that does not turn stays in portrait whatever the setting.
@@ -189,6 +195,28 @@ class Device {
     await this.tap(200, top + (i % rpp) * rowH + rowH / 2);
   }
 
+  // A key of the on-screen keyboard's lowercase layer (ui/widgets/keyboard.cpp).
+  async key(ch) {
+    const kb = wide(this) ? { y: 190, h: 290 } : { y: 500, h: 300 };
+    const cell = Math.floor((this.w - 44) / 10), rh = Math.floor((kb.h - 20) / 4);
+    const row = ['qwertyuiop', 'asdfghjkl', '\0zxcvbnm\0'].findIndex(r => r.includes(ch));
+    const keys = ['qwertyuiop', 'asdfghjkl', '\0zxcvbnm\0'][row];
+    const x = (this.w - keys.length * (cell + 4) + 4) / 2 + keys.indexOf(ch) * (cell + 4);
+    await this.tap(x + cell / 2, kb.y + 4 + row * (rh + 4) + rh / 2);
+  }
+
+  // What the panel shows below the status bar (the clock there ticks).
+  body() {
+    return this.page.evaluate(([o, top]) => {
+      const box = o === 1 ? [0, 0, 480 - top, 800] : o === 2 ? [top, 0, 480 - top, 800] : [0, top, 480, 800 - top];
+      const c = document.createElement('canvas');
+      c.width = box[2];
+      c.height = box[3];
+      c.getContext('2d').drawImage(document.getElementById('panel'), -box[0], -box[1]);
+      return c.toDataURL();
+    }, [this.orient, FONT ? 60 : STATUS_H]);
+  }
+
   // The panel as the user sees it, upright.
   async shot(file) {
     const url = await this.page.evaluate(o => {
@@ -215,6 +243,38 @@ const quick = d => d.opens('quick', () => d.swipe(d.w / 2, 10, d.w / 2, 200));
 const settings = d => d.opens('settings', () => d.tile(SETTINGS));
 const page = (id, row) => async d => { await settings(d); await d.opens(id, () => d.row(row)); };
 
+// The store's list and the list of networks start lower than the others.
+const storeDetail = async d => {
+  await d.opens('store', () => d.tile(STORE));
+  await pause(700);
+  await d.opens('store_detail', () => d.row(0, BODY_TOP + rowH - 26 + 16));
+};
+const hwtest = async d => {
+  await page('sysinfo', 5)(d);
+  await d.opens('hwtest', () => (wide(d) ? d.tap(600, BODY_TOP + 8 + 2 * 68 + 28)
+                                         : d.tap(240, BODY_TOP + 372 + 2 * 68 + 28)));
+};
+// The password page of the second network, once the scan is done. The networks
+// are open, and only a saved one has the page: the first tap joins it.
+const password = async d => {
+  const from = await d.mark();
+  await page('wifi', 2)(d);
+  await d.waitLog(/\d+ networks/, from);
+  for (let i = 0; i < 2; ++i) {
+    await pause(400);
+    await d.row(1, wide(d) ? STATUS_H + 106 : BODY_TOP + 138);
+  }
+  await pause(400);
+};
+// The sound meter asks for the microphone the first time.
+const micQuestion = async d => {
+  const from = await d.mark();
+  await d.tile(wide(d) ? 8 : 9);
+  await d.waitLog(/push 'micask'/, from);
+  await d.sync();
+  await pause(400);
+};
+
 // name, how to reach it from home, and whether it turns to landscape.
 const SCREENS = [
   ['home', async () => {}, true],
@@ -223,14 +283,18 @@ const SCREENS = [
   ['books', d => d.opens('reader', () => d.tile(BOOKS)), true],
   ['files', d => d.opens('files', () => d.tile(FILES)), true],
   ['store', async d => { await d.opens('store', () => d.tile(STORE)); await pause(700); }, true],
-  ['display', page('display', 0), false],
-  ['wifi', page('wifi', 2), false],
-  ['time', page('time', 3), false],
+  ['store_detail', storeDetail, true],
+  ['display', page('display', 0), true],
+  ['wifi', async d => { await page('wifi', 2)(d); await pause(1500); }, true],
+  ['password', password, true],
+  ['time', page('time', 3), true],
   ['language', page('language', 4), true],
-  ['sysinfo', page('sysinfo', 5), false],
-  ['power', page('power', 6), false],
-  ['update', page('update', 7), false],
+  ['sysinfo', page('sysinfo', 5), true],
+  ['hwtest', hwtest, true],
+  ['power', page('power', 6), true],
+  ['update', page('update', 7), true],
   ['about', page('about', 8), true],
+  ['micask', micQuestion, true],
 ];
 
 // --- the run -------------------------------------------------------------------
@@ -261,8 +325,9 @@ async function walk(browser, url, { setting, drawn }) {
       await d.page.reload();
       await d.waitLog(/home ready/, 0, 30000);
       d.errors = [];
-      await d.sync();
+      await d.draw(drawn);
       await pause(500);
+      await d.sync();
     }
   }
   await d.context.close();
@@ -312,6 +377,38 @@ async function turnCase(browser, url) {
   await d.context.close();
 }
 
+// Half a password survives a turn under quick settings: shown afterwards, the
+// page looks the same as with the password typed after the turn.
+async function passwordCase(browser, url, from) {
+  const typed = async turnFirst => {
+    const d = await Device.open(browser, url, { orient: from });
+    const turn = async () => {
+      await quick(d);
+      await d.tap(...orientButton(d));
+      await pause(1000);
+      d.setting = (from + 1) % 3;
+      await d.sync();
+      await d.back();
+      await pause(300);
+    };
+    const type = async () => { for (const c of 'abc') { await d.key(c); await pause(150); } };
+    await password(d);
+    if (turnFirst) { await turn(); await type(); } else { await type(); await turn(); }
+    if (d.orient !== d.setting) throw new Error('the password page did not turn');
+    await pause(300);
+    const hidden = await d.body();
+    await d.tap(...(wide(d) ? [412, 156] : [412, STATUS_H + 124]));   // show
+    await pause(400);
+    const shown = await d.body();
+    if (hidden === shown) throw new Error('"show" changed nothing');
+    if (SHOTS) await d.shot(path.join(SHOTS, `typed-${from}-${turnFirst}-${LANG}.png`));
+    await d.context.close();
+    return shown;
+  };
+  const [after, before] = await Promise.all([typed(true), typed(false)]);
+  if (after !== before) throw new Error('the password changed in the turn');
+}
+
 // A tap before the panel shows the turned screen is aimed at the old one: on a
 // 180-degree turn it would land on Settings.
 async function quickTapCase(browser, url) {
@@ -359,6 +456,8 @@ async function main() {
     one('turning in quick settings', () => turnCase(browser, url)),
     // (Its tap is placed for the built-in font's row height.)
     FONT ? null : one('a quick second tap', () => quickTapCase(browser, url)),
+    one('a password survives turning to landscape', () => passwordCase(browser, url, 0)),
+    one('a password survives turning to portrait', () => passwordCase(browser, url, 2)),
     one('a list keeps its page', () => pageCase(browser, url)),
     one('the setting', () => settingCase(browser, url)),
   ].filter(Boolean).map(p => p.catch(e => report('run', e))));

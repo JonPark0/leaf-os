@@ -29,6 +29,8 @@ class WifiApp : public PageApp {
 public:
     WifiApp() : PageApp("wifi") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
     void onPause() override;
     void onTick() override;

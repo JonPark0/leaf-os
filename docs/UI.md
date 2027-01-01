@@ -74,6 +74,11 @@ whatever the setting. `core/orientation.h` holds the mapping to the panel; the
 display manager and the kernel apply it, and nothing else needs it. The design
 is in `docs/design/landscape.md`.
 
+A page too tall for 480 px splits into two columns in landscape, related rows
+together, and keeps what spans the page (a note, a status line) below both. No
+text gets smaller; what still does not fit is paged. `app_display` and
+`app_time` are examples.
+
 After each `onLayout` the kernel logs every visible widget that is not wholly
 on the screen. `node web/tests/orientation.cjs build/web/site` walks the
 emulator through the screens in each orientation and fails on such a line;

@@ -27,6 +27,34 @@ void MicPromptApp::onCreate(const AppContext& ctx)
     setupPage(ctx, tr(USE_MIC));
 
     const gfx::Font* font = ctx.ui_font;
+
+    // The app's name on its own line; Label cuts it with "..." to fit.
+    name_.setFont(font);
+    name_.setAlign(ui::Label::Align::Center);
+    name_.setText(app_name_);
+    screen_.add(&name_);
+
+    text_.setFont(font);
+    text_.setAlign(ui::TextView::Align::Center);
+    text_.setLines({tr(MIC_ASK), "", tr(MIC_ASK_NOTE)});
+    screen_.add(&text_);
+
+    // Deny on the left, Allow on the right, as the phone prompts people know.
+    deny_.setFont(font);
+    deny_.setLabel(tr(MIC_DENY));
+    deny_.onClick([this] { if (armed_) answer(false); });
+    screen_.add(&deny_);
+
+    allow_.setFont(font);
+    allow_.setLabel(tr(MIC_ALLOW));
+    allow_.onClick([this] { if (armed_) answer(true); });
+    screen_.add(&allow_);
+}
+
+void MicPromptApp::onLayout()
+{
+    PageApp::onLayout();
+    const gfx::Font* font = ctx_.ui_font;
     const int lh      = (font && font->valid()) ? font->lineHeight() : 0;
     const int buttonH = std::max(kMinButtonH, lh + kButtonPad);
     const int left    = ui::metrics::kMargin;
@@ -34,33 +62,13 @@ void MicPromptApp::onCreate(const AppContext& ctx)
     int y = ui::metrics::bodyTop() + kGap;
     const int buttonY = ui::metrics::screenH() - ui::metrics::kMargin - buttonH;
 
-    // The app's name on its own line; Label cuts it with "..." to fit.
-    name_.setFont(font);
-    name_.setAlign(ui::Label::Align::Center);
-    name_.setText(app_name_);
     name_.setBounds({left, y, fullW, lh + 8});
-    screen_.add(&name_);
     y += lh + 8 + kGap / 2;
-
-    text_.setFont(font);
-    text_.setAlign(ui::TextView::Align::Center);
     text_.setBounds({0, y, ui::metrics::screenW(), buttonY - kGap - y});
-    text_.setLines({tr(MIC_ASK), "", tr(MIC_ASK_NOTE)});
-    screen_.add(&text_);
 
-    // Deny on the left, Allow on the right, as the phone prompts people know.
     const int half = (fullW - kGap) / 2;
-    deny_.setFont(font);
-    deny_.setLabel(tr(MIC_DENY));
     deny_.setBounds({left, buttonY, half, buttonH});
-    deny_.onClick([this] { if (armed_) answer(false); });
-    screen_.add(&deny_);
-
-    allow_.setFont(font);
-    allow_.setLabel(tr(MIC_ALLOW));
     allow_.setBounds({left + fullW - half, buttonY, half, buttonH});
-    allow_.onClick([this] { if (armed_) answer(true); });
-    screen_.add(&allow_);
 }
 
 void MicPromptApp::onResume()

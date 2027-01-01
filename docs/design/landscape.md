@@ -7,8 +7,9 @@ nav_title: "Landscape"
 
 # Landscape on every screen
 
-Status: approved, 2027-01-01. Built so far: stage 1 (the turn, the setting
-without Auto, the emulator, home, quick settings and the list screens).
+Status: approved, 2027-01-01. Built so far: stages 1 (the turn, the setting
+without Auto, the emulator, home, quick settings and the list screens) and 2 (the remaining
+system screens).
 
 ## Goal
 
@@ -109,7 +110,7 @@ the last one is ready; Lua apps keep it (section 5).
 | Time | two columns: date, then time and the buttons |
 | System status | text on the left, switches and the button on the right |
 | Hardware check | LED and buzzer on the left, microphone and IMU on the right |
-| Store details, update | text on the left, buttons and progress on the right |
+| Store details, update | text on the left, buttons on the right, the progress and error line across the bottom |
 | Wi-Fi password | field and buttons in one row above a 290 px keyboard |
 | Power, microphone question | centred; same controls |
 | Reader | one column over the full width; text height is the screen height minus 60 |

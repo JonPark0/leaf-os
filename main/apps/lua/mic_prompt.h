@@ -25,6 +25,8 @@ public:
     MicPromptApp(std::string app_id, std::string app_name)
         : PageApp("micask"), app_id_(std::move(app_id)), app_name_(std::move(app_name)) {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
     void onTick() override;
 

@@ -20,6 +20,8 @@ class SysInfoApp : public PageApp {
 public:
     SysInfoApp() : PageApp("sysinfo") {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return true; }
     void onResume() override;
 
 private:
