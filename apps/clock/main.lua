@@ -18,11 +18,11 @@ local MONTH = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
 -- RTC was never set and the C clock is counting up from 1970-01-01 at boot.
 local MIN_YEAR = 2020
 
--- ---- layout (portrait 480 x 800) -----------------------------------------
+-- ---- layout --------------------------------------------------------------
 local DW, DH, TH = 86, 176, 20      -- digit width, height, stroke
 local GAP = 16                      -- space between glyphs
 local CPAD = 6                      -- extra air on each side of the colon
-local DY = 300                      -- top of the digits
+local DY = 300                      -- top of the digits; in landscape they are centred
 local MARK_GAP = 20                 -- AM/PM line sits this far above the digits
 local DATE_GAP = 40                 -- date line sits this far below them
 local BAND = 40                     -- bottom strip shared with the swipe-up
@@ -155,21 +155,22 @@ function on_draw()
   g.clear(0)
   S.w, S.h, S.lh = g.w(), g.h(), g.line_h()
   local cx = S.w // 2
+  local dy = S.w > S.h and (S.h - DH) // 2 or DY
 
   local c = read_clock()
   S.set_shown = c ~= nil
   local s, mark = time_text(c)
-  local left, right = draw_time(s, cx, DY)
+  local left, right = draw_time(s, cx, dy)
 
   -- 오전/오후 leads the time in Korean; AM/PM trails it in English.
   if mark then
     local mx = KO and left or (right - g.textw(mark))
-    g.text(mx, DY - MARK_GAP - S.lh, mark, 3)
+    g.text(mx, dy - MARK_GAP - S.lh, mark, 3)
   end
 
   local line = c and date_text(c)
       or tr("시간이 설정되지 않았습니다", "Time not set")
-  g.text(cx - g.textw(line) // 2, DY + DH + DATE_GAP, line, 3)
+  g.text(cx - g.textw(line) // 2, dy + DH + DATE_GAP, line, 3)
 end
 
 function on_touch(x, y, phase)

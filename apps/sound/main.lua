@@ -47,7 +47,7 @@ function on_tick()
 end
 
 function on_touch(x, y, phase)
-  if phase ~= "up" or y < g.h() - 200 then return false end
+  if phase ~= "up" or y < g.h() - (g.w() > g.h() and 160 or 200) then return false end
   S.max, S.peak = S.level, S.level      -- tap the bottom: start over
   return true
 end
@@ -79,14 +79,15 @@ end
 function on_draw()
   g.clear()
   local w, h = g.w(), g.h()
+  local wide = w > h
   if S.why then
     local m = MESSAGES[S.why] or {S.why, S.why}
-    paragraph(340, tr(m[1], m[2]))
+    paragraph(wide and 180 or 340, tr(m[1], m[2]))
     return
   end
 
   -- The bar: 0 at the left, 1000 at the right, with the peak mark.
-  local x, y, bw, bh = 40, 300, w - 80, 72
+  local x, y, bw, bh = 40, wide and 170 or 300, w - 80, 72
   g.rect(x, y, bw, bh, 3)
   g.rect(x + 3, y + 3, bw - 6, bh - 6, 0)
   local fill = (bw - 12) * S.level // 1000
@@ -96,10 +97,10 @@ function on_draw()
 
   -- dBFS for the curious: the bar's scale is -70 .. -10.
   local db = -70 + S.level * 60 // 1000
-  centered(y + bh + 40, string.format("%d dBFS", db))
-  centered(y - 80, tr("지금 소리", "Now"))
+  centered(y + bh + (wide and 28 or 40), string.format("%d dBFS", db))
+  centered(y - (wide and 74 or 80), tr("지금 소리", "Now"))
 
   local top = string.format("%s %d dBFS", tr("가장 큰 소리", "Loudest"), -70 + S.max * 60 // 1000)
-  centered(h - 180, top)
-  centered(h - 130, tr("여기를 누르면 처음부터", "Tap here to start over"))
+  centered(h - (wide and 150 or 180), top)
+  centered(h - (wide and 96 or 130), tr("여기를 누르면 처음부터", "Tap here to start over"))
 end

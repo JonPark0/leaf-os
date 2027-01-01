@@ -193,48 +193,55 @@ end
 
 function on_draw()
   g.clear()
-  local w = g.w()
-  local cx = w // 2
+  local w, h = g.w(), g.h()
+  -- Portrait: one column. Landscape: the place on the left (centred on lx),
+  -- the temperature and the details on the right (on rx).
+  local wide = w > h
+  local lx, rx = w // 2, w // 2
+  if wide then lx, rx = 200, 560 end
+  local icon_y, name_y = 150, 104
+  local num_y, text_y = 270, 424
+  if wide then icon_y, name_y, num_y, text_y = 110, 222, 96, 232 end
 
   -- location
   local name = loc_name(W.loc or "--")
-  g.text(cx - g.textw(name) // 2, 104, name)
+  g.text(lx - g.textw(name) // 2, name_y, name)
 
-  -- condition icon (96 px) centred
-  g.icon(cx - 48, 150, (W.icon or "cloud") .. "@96")
+  -- condition icon (96 px)
+  g.icon(lx - 48, icon_y, (W.icon or "cloud") .. "@96")
 
   if W.msg then
-    g.text(cx - g.textw(W.msg) // 2, 300, W.msg)
+    g.text(rx - g.textw(W.msg) // 2, wide and 200 or 300, W.msg)
   else
     -- big current temperature
     local tnum = tostring(math.floor((W.temp or 0) + 0.5))
-    draw_number(cx, 270, tnum, 68, 120, 16)
+    draw_number(rx, num_y, tnum, 68, 120, 16)
 
     -- condition words
     local ct = W.cond or ""
-    g.text(cx - g.textw(ct) // 2, 424, ct)
+    g.text(rx - g.textw(ct) // 2, text_y, ct)
 
     -- high / low
     if W.hi and W.lo then
       local hilo = string.format("%s %d\xC2\xB0    %s %d\xC2\xB0",
         tr("최고", "H"), math.floor(W.hi + 0.5),
         tr("최저", "L"), math.floor(W.lo + 0.5))
-      g.text(cx - g.textw(hilo) // 2, 424 + g.line_h() + 8, hilo)
+      g.text(rx - g.textw(hilo) // 2, text_y + g.line_h() + 8, hilo)
     end
     if W.when then
       local u = tr("갱신 ", "updated ") .. W.when
-      g.text(cx - g.textw(u) // 2, 424 + 2 * (g.line_h() + 8), u)
+      -- In landscape it shares the row of "refresh".
+      g.text(rx - g.textw(u) // 2, wide and h - 132 or text_y + 2 * (g.line_h() + 8), u)
     end
   end
 
   -- bottom controls
-  local h = g.h()
   local refresh = tr("\xEC\x83\x88\xEB\xA1\x9C\xEA\xB3\xA0\xEC\xB9\xA8", "refresh")
-  g.text(cx - g.textw(refresh) // 2, h - 132, refresh)
+  g.text(lx - g.textw(refresh) // 2, h - 132, refresh)
   g.rect(0, h - 92, w, 2, 3)
   local nav = tr("\xE2\x97\x80        \xEC\xA7\x80\xEC\x97\xAD        \xE2\x96\xB6",
                  "\xE2\x97\x80        city        \xE2\x96\xB6")
-  g.text(cx - g.textw(nav) // 2, h - 60, nav)
+  g.text(w // 2 - g.textw(nav) // 2, h - 60, nav)
 end
 
 function on_touch(x, y, phase)
