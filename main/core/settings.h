@@ -10,7 +10,7 @@
 namespace core {
 
 // How the screen is turned. Stored by number: keep the values.
-enum class OrientationSetting { Portrait = 0, Landscape = 1, LandscapeFlipped = 2 };
+enum class OrientationSetting { Portrait = 0, Landscape = 1, LandscapeFlipped = 2, Auto = 3 };
 
 class Settings {
 public:

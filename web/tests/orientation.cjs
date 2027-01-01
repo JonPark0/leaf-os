@@ -408,16 +408,29 @@ async function walk(browser, url, { setting, drawn }) {
 // The middle of the orientation button in quick settings: the third row, at the
 // right end of its column.
 const orientButton = d => [d.w > d.h ? 330 : 400, BODY_TOP + 2 * (56 + 12) + 28];
+// Tap it until the setting is `want`. Auto (3) comes after flipped; it keeps
+// the screen as it is for the second it takes to follow the device.
+const AUTO = 3;
+const choose = async (d, want) => {
+  for (let v = d.choice ?? d.setting; v !== want;) {
+    v = (v + 1) % 4;
+    await d.tap(...orientButton(d));
+    await pause(v === AUTO ? 450 : 1000);
+    d.choice = v;
+    if (v !== AUTO) d.setting = v;
+    await d.sync();
+  }
+};
 const stored = d => d.page.evaluate(() => localStorage.getItem('leafos.nvs.settings.orient'));
 
 // The setting: a tap in quick settings changes it, and it survives a reload.
 async function settingCase(browser, url) {
   const d = await Device.open(browser, url, { orient: null });
   await quick(d);
-  for (const want of [1, 2, 0, 1]) {
+  for (const want of [1, 2, AUTO, 0, 1]) {
     await d.tap(...orientButton(d));
     await pause(400);
-    d.setting = want;
+    if (want !== AUTO) d.setting = want;                     // (Auto: lying flat, as it was)
     await d.sync();
     if (await stored(d) !== `i:${want}`) throw new Error(`stored ${await stored(d)}, not i:${want}`);
   }
@@ -456,10 +469,7 @@ async function passwordCase(browser, url, from) {
     const d = await Device.open(browser, url, { orient: from });
     const turn = async () => {
       await quick(d);
-      await d.tap(...orientButton(d));
-      await pause(1000);
-      d.setting = (from + 1) % 3;
-      await d.sync();
+      await choose(d, from ? 0 : 1);
       await d.back();
       await pause(300);
     };
@@ -479,6 +489,67 @@ async function passwordCase(browser, url, from) {
   };
   const [after, before] = await Promise.all([typed(true), typed(false)]);
   if (after !== before) throw new Error('the password changed in the turn');
+}
+
+// Auto: the screen follows Rotate (which also holds the device that way), stays
+// as it is when flat or shaken, and does not turn under an app that reads the
+// motion sensor.
+async function autoCase(browser, url) {
+  const d = await Device.open(browser, url, { orient: 0 });
+  const press = id => d.page.evaluate(i => document.getElementById(i).click(), id);
+  const shows = async (want, what) => {
+    const size = [...(await d.log()).matchAll(/screen (\d+x\d+)/g)].pop()?.[1] || '480x800';
+    if (size !== (want ? '800x480' : '480x800')) throw new Error(`${what}: the screen is ${size}`);
+  };
+  const turns = async () => ((await d.log()).match(/screen \d+x\d+/g) || []).length;
+  await quick(d);
+  await choose(d, AUTO);
+  await d.home();                                            // still held as before
+  const rotate = async what => {
+    const n = await turns();
+    await d.page.click('#rotate');
+    d.drawn = (d.drawn + 1) % 3;
+    await pause(3000);
+    d.setting = d.drawn;
+    await shows(d.drawn, what);
+    if (await turns() !== n + 1) throw new Error(`${what}: ${await turns() - n} turns, not 1`);
+    await d.sync();
+    await settings(d);                                       // a tap lands where it is drawn
+    await d.home();
+  };
+  // From flipped, as `choose` left it, upright portrait is a turn too.
+  await press('motion-upright');
+  await pause(3000);
+  await shows(0, 'upright');
+  d.setting = 0;
+  await d.sync();
+  await rotate('landscape');
+  await rotate('flipped');
+  let n = await turns();
+  await press('motion-flat');
+  await pause(2500);
+  await press('motion-shake');
+  await pause(2500);
+  if (await turns() !== n) throw new Error('flat or a shake turned the screen');
+  await rotate('back to portrait');
+
+  await d.opens('level', () => appTile(d, LEVEL));
+  n = await turns();
+  await d.page.click('#rotate');
+  d.drawn = 1;
+  await pause(3000);
+  if (await turns() !== n) throw new Error('the level turned');
+  await d.back();
+  await pause(2500);
+  await shows(1, 'after the level');
+  // Kept over a restart, from the first second it is held.
+  await d.page.reload();
+  await d.waitLog(/home ready/, 0, 30000);
+  if (await stored(d) !== `i:${AUTO}`) throw new Error(`stored ${await stored(d)}`);
+  await d.draw(1);
+  await pause(3000);
+  await shows(1, 'after a restart');
+  await d.context.close();
 }
 
 // An app without `rotate` runs in portrait and leaves home as it was, with one
@@ -526,10 +597,7 @@ end`,
   };
   const next = async () => {
     await quick(d);
-    await d.tap(...orientButton(d));
-    await pause(1000);
-    d.setting = (d.setting + 1) % 3;
-    await d.sync();
+    await choose(d, d.setting + 1);
   };
   await sees([1, -10, 2, 3, 4, 5], '1 480x800 a 1 -10 2 g 3 4 5', () => d.opens('probe', () => appTile(d, 0)));
   await next();
@@ -550,12 +618,7 @@ async function readerCase(browser, url, from) {
   const turnTo = async setting => {
     const mark = await d.mark();
     await quick(d);
-    for (; d.setting !== setting; d.setting = (d.setting + 1) % 3) {
-      await d.tap(...orientButton(d));
-      await pause(1000);
-      d.orient = (d.setting + 1) % 3;
-    }
-    await d.sync();
+    await choose(d, setting);
     await d.back();
     return where(mark);
   };
@@ -664,6 +727,7 @@ async function main() {
     () => one('a portrait app from flipped', () => oldAppCase(browser, url, 2)),
     () => one('a Lua app keeps running through a turn', () => probeCase(browser, url)),
     () => one('a list keeps its page', () => pageCase(browser, url)),
+    () => one('Auto follows the device', () => autoCase(browser, url)),
     () => one('the setting', () => settingCase(browser, url)),
   ].filter(Boolean);
   // A few at a time: the firmware misses taps when the machine cannot keep up.
