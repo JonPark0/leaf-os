@@ -37,6 +37,9 @@ bool Settings::init()
     if (hal::nvs::getInt("bgauge", &i)) batt_gauge_ = (i != 0);
     if (hal::nvs::getInt("brgauge", &i)) bright_gauge_ = (i != 0);
     if (hal::nvs::getInt("gest", &i)) gestures_ = (i != 0);
+    if (hal::nvs::getInt("orient", &i) && i >= 0 &&
+        i <= static_cast<int32_t>(OrientationSetting::LandscapeFlipped))
+        orientation_ = static_cast<OrientationSetting>(i);
 
     hal::nvs::getStr("uifam", &ui_font_family_);
     hal::nvs::getStr("rfam", &read_font_family_);
@@ -211,6 +214,14 @@ void Settings::setGesturesEnabled(bool v)
     if (v == gestures_) return;
     gestures_ = v;
     putInt("gest", v ? 1 : 0);
+    commit();
+}
+
+void Settings::setOrientation(OrientationSetting v)
+{
+    if (v == orientation_) return;
+    orientation_ = v;
+    putInt("orient", static_cast<int32_t>(v));
     commit();
 }
 

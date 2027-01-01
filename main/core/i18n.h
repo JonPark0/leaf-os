@@ -206,6 +206,12 @@ enum Lang { Ko = 0, En = 1 };
     X(QS_WIFI,            "Wi-Fi",              "Wi-Fi")                         \
     X(QS_CLEAR_SCREEN,    "화면 지우기",        "Clear screen")                  \
     X(QS_STATUS_FMT,      "배터리 %s · %s",     "Battery %s · %s")               \
+    /* screen orientation (quick settings, 화면) */                               \
+    X(ORIENT_TITLE,        "화면 방향",              "Orientation")               \
+    X(ORIENT_AUTO,         "자동",                 "Auto")                      \
+    X(ORIENT_PORTRAIT,     "세로",                 "Portrait")                  \
+    X(ORIENT_LAND,         "가로",                 "Landscape")                 \
+    X(ORIENT_LAND_FLIP,    "가로 (반대)",            "Landscape, flipped")        \
     /* hardware check (시스템 상태) */                                          \
     X(SYS_HWTEST,         "하드웨어 점검",       "Hardware check")               \
     X(HW_LED,             "LED",                 "LED")                          \

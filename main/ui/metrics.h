@@ -24,6 +24,7 @@ namespace ui::metrics {
 
 inline int screenW() { return core::screenW(); }   // 480 in portrait, 800 in landscape
 inline int screenH() { return core::screenH(); }   // 800 / 480
+inline bool isLandscape() { return screenW() > screenH(); }
 constexpr int kMargin  = 16;                      // left/right inset for body content
 
 inline int statusBarHeight() { return StatusBar::kHeight; }

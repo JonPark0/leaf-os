@@ -12,8 +12,8 @@
 namespace apps {
 
 // "빠른 설정" (quick settings): the page a pull-down from the status bar opens.
-// Front-light -/+, Wi-Fi on/off, a ghost-clearing full refresh, battery and
-// clock, and a shortcut to 설정. It is an ordinary page on the app stack, not an
+// Front-light -/+, Wi-Fi on/off, the screen orientation, a ghost-clearing full
+// refresh, battery and clock, and a shortcut to 설정. It is an ordinary page on the app stack, not an
 // overlay. Brightness and Wi-Fi go through the same calls as the side keys and
 // 설정 -> Wi-Fi, so each setting still lives in one place. See
 // docs/design/gestures.md §4.
@@ -25,6 +25,7 @@ public:
 
     QuickSettingsApp() : PageApp(kId) {}
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
     void onTick() override;
 
 private:
@@ -41,6 +42,9 @@ private:
     ui::Label    wifi_name_;
     ui::Label    wifi_detail_;
     ui::Checkbox wifi_on_;
+
+    ui::Label    orient_name_;
+    ui::Button   orient_;
 
     ui::Button   clear_;
     ui::Label    status_;
