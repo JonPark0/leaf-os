@@ -129,6 +129,7 @@ private:
     std::atomic<int64_t> last_input_us_{0};
     std::atomic<bool>    input_held_{false};
     bool    was_down_ = false;         // input task only
+    bool    swallow_ = false;          // input task only: this touch is ignored
     ui::GestureArbiter gesture_;           // input task only
     ui::Screen* touch_screen_ = nullptr;   // input task only: where the touch went down
     std::vector<ui::TouchEvent> touch_out_;  // input task only, reused each tick

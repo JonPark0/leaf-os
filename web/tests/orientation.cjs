@@ -312,6 +312,40 @@ async function turnCase(browser, url) {
   await d.context.close();
 }
 
+// A tap before the panel shows the turned screen is aimed at the old one: on a
+// 180-degree turn it would land on Settings.
+async function quickTapCase(browser, url) {
+  const d = await Device.open(browser, url, { orient: 1 });
+  await quick(d);
+  const from = await d.mark();
+  await d.tap(300, 236);
+  await d.tap(300, 236);
+  await pause(1200);
+  const text = (await d.log()).slice(from);
+  if (/push|pop/.test(text)) throw new Error('the second tap reached a control of the new layout');
+  if (await stored(d) !== 'i:2') throw new Error(`stored ${await stored(d)}, not i:2`);
+  d.setting = 2;
+  await d.sync();
+  await d.back();                                            // touches work again
+  await d.context.close();
+}
+
+// A list on its second page is still there after a turn under quick settings.
+async function pageCase(browser, url) {
+  const d = await Device.open(browser, url, { orient: 1 });
+  await settings(d);
+  await d.tap(d.w - 20, d.h - 60);
+  await pause(400);
+  await quick(d);
+  await d.tap(...orientButton(d));
+  await pause(600);
+  d.setting = 2;
+  await d.sync();
+  await d.back();
+  await d.opens(FONT ? 'sysinfo' : 'update', () => d.tap(200, BODY_TOP + rowH / 2));
+  await d.context.close();
+}
+
 async function main() {
   if (FONT) rowH = Math.round(FONT_PX * 28 / 22) + 26;
   const server = await serve(SITE);
@@ -323,8 +357,11 @@ async function main() {
     walk(browser, url, { setting: 1, drawn: 1 }),
     walk(browser, url, { setting: 2, drawn: 2 }),
     one('turning in quick settings', () => turnCase(browser, url)),
+    // (Its tap is placed for the built-in font's row height.)
+    FONT ? null : one('a quick second tap', () => quickTapCase(browser, url)),
+    one('a list keeps its page', () => pageCase(browser, url)),
     one('the setting', () => settingCase(browser, url)),
-  ].map(p => p.catch(e => report('run', e))));
+  ].filter(Boolean).map(p => p.catch(e => report('run', e))));
   await browser.close();
   server.close();
   process.exit(failures ? 1 : 0);

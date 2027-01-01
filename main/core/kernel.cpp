@@ -286,7 +286,10 @@ void Kernel::stepInput()
         tpts[i].x = p.x;
         tpts[i].y = p.y;
     }
-    if (scr && (down || was_down_)) {
+    // A touch that starts before the panel shows a turned screen is aimed at the
+    // old one. Ignore it to its end.
+    if (down && !was_down_) swallow_ = !dm.turnShown();
+    if (scr && !swallow_ && (down || was_down_)) {
         const ui::TouchPhase phase = !was_down_ ? ui::TouchPhase::Down
                                    : down       ? ui::TouchPhase::Move
                                                 : ui::TouchPhase::Up;

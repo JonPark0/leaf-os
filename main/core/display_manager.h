@@ -63,6 +63,9 @@ public:
     // the input task.
     void beginTurn(Orientation o);
     void endTurn();
+    // False from beginTurn until the panel shows the turned screen: until then
+    // the user is looking at, and aiming at, the old one.
+    bool turnShown() const;
 
     // True if flush() would actually refresh the panel.
     bool hasPending() const;
@@ -83,6 +86,7 @@ private:
     DisplayManager() = default;
 
     void donePacking();
+    void pushFrame(const Rect& d, RefreshHint hint, bool forceFull);   // flush()'s work
 
     bool packMonoFull();               // returns true if any byte changed
     bool packMonoRegion(Rect ramRect); // returns true if any byte changed
@@ -105,6 +109,8 @@ private:
     bool monoBaselineValid_  = false;
     bool forceFull_          = false;
     bool turning_            = false;
+    uint32_t turn_           = 0;      // turns begun
+    uint32_t shownTurn_      = 0;      // the last one a flush has put on the panel
     int  packing_            = 0;      // flushes reading the framebuffer now
     bool fullHold_           = false;
     bool ready_              = false;

@@ -116,10 +116,12 @@ TEST(fit_prefix_cuts_on_scalars)
 
 TEST(list_keeps_its_first_row_after_a_resize)
 {
-    EXPECT_EQ(ui::pageAfterResize(0, 12, 6), 0);
-    EXPECT_EQ(ui::pageAfterResize(1, 12, 6), 2);   // row 12 was first: page 2 starts with it
-    EXPECT_EQ(ui::pageAfterResize(3, 6, 12), 1);   // row 18 is on page 1 (12..23)
-    EXPECT_EQ(ui::pageAfterResize(2, 0, 5), 0);    // nothing was shown yet
+    EXPECT_EQ(ui::pageOfRow(0, 6), 0);
+    EXPECT_EQ(ui::pageOfRow(12, 6), 2);   // row 12 opens page 2
+    EXPECT_EQ(ui::pageOfRow(18, 12), 1);  // row 18 is on page 1 (12..23)
+    EXPECT_EQ(ui::pageOfRow(13, 7), 1);   // there ...
+    EXPECT_EQ(ui::pageOfRow(13, 13), 1);  // ... and back: the same page
+    EXPECT_EQ(ui::pageOfRow(5, 0), 0);
 }
 
 TEST(text_keeps_its_first_line_after_a_resize)

@@ -13,8 +13,9 @@ namespace ui {
 
 void ListView::setItems(std::vector<std::string> items)
 {
+    // The same rows again (an app resumed) keep their page.
+    if (items != items_) page_ = anchor_ = 0;
     items_ = std::move(items);
-    page_ = 0;
     invalidate();
 }
 
@@ -35,12 +36,14 @@ int ListView::rowHeight() const
     return font_ && font_->valid() ? font_->lineHeight() + 14 + s_row_pad : 30;
 }
 
-int ListView::rowsIn(int h) const { return std::max(1, h / rowHeight()); }
-int ListView::rowsPerPage() const { return rowsIn(bounds_.h); }
-
-void ListView::onResized(core::Rect old)
+int ListView::rowsPerPage() const
 {
-    page_ = pageAfterResize(page_, rowsIn(old.h), rowsPerPage());
+    return std::max(1, bounds_.h / rowHeight());
+}
+
+void ListView::onResized(core::Rect)
+{
+    page_ = pageOfRow(anchor_, rowsPerPage());
 }
 
 int ListView::pageCount() const
@@ -54,6 +57,7 @@ void ListView::setPage(int p)
     p = std::clamp(p, 0, pageCount() - 1);
     if (p == page_) return;
     page_ = p;
+    anchor_ = p * rowsPerPage();
     invalidate();
 }
 

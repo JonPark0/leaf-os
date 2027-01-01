@@ -14,12 +14,8 @@
 
 namespace ui {
 
-// The page that still shows the first row of `page` after the number of rows
-// per page changed (a list whose height changed).
-inline int pageAfterResize(int page, int old_rpp, int new_rpp)
-{
-    return new_rpp > 0 ? page * old_rpp / new_rpp : 0;
-}
+// The page of a list that shows `row`, with `rpp` rows to a page.
+inline int pageOfRow(int row, int rpp) { return rpp > 0 ? row / rpp : 0; }
 
 }  // namespace ui
 

@@ -87,9 +87,12 @@ void DisplayManager::requestFullClear()
 
 void DisplayManager::beginTurn(Orientation o)
 {
+    hal::sys::criticalEnter();
+    ++turn_;
+    turning_ = true;                 // no new flush starts packing
+    hal::sys::criticalExit();
     for (;;) {
         hal::sys::criticalEnter();
-        turning_ = true;             // no new flush starts packing
         const bool busy = packing_ > 0;
         if (!busy) setOrientation(o);
         hal::sys::criticalExit();
@@ -100,10 +103,18 @@ void DisplayManager::beginTurn(Orientation o)
 
 void DisplayManager::endTurn()
 {
+    invalidateAll(RefreshHint::Page);
     hal::sys::criticalEnter();
     turning_ = false;
     hal::sys::criticalExit();
-    invalidateAll(RefreshHint::Page);
+}
+
+bool DisplayManager::turnShown() const
+{
+    hal::sys::criticalEnter();
+    const bool shown = shownTurn_ == turn_;
+    hal::sys::criticalExit();
+    return shown;
 }
 
 void DisplayManager::donePacking()
@@ -214,8 +225,19 @@ void DisplayManager::flush()
     hint_      = RefreshHint::Auto;
     forceFull_ = false;
     ++packing_;      // beginTurn waits for donePacking()
+    const uint32_t turn = turn_;
     hal::sys::criticalExit();
 
+    pushFrame(d, hint, forceFull);
+
+    // Also after a failed refresh: touch must not stay dead with a bad panel.
+    hal::sys::criticalEnter();
+    shownTurn_ = turn;
+    hal::sys::criticalExit();
+}
+
+void DisplayManager::pushFrame(const Rect& d, RefreshHint hint, bool forceFull)
+{
     const int64_t t0 = hal::sys::nowUs();
 
     const bool wantQuality = (hint == RefreshHint::Quality) || forceFull;

@@ -57,7 +57,6 @@ protected:
     void onResized(core::Rect old) override;
 
 private:
-    int rowsIn(int h) const;
     int pageCount() const;
 
     const gfx::Font* font_;
@@ -67,6 +66,7 @@ private:
     std::function<std::string(int)> detail_for_;
     std::function<const gfx::Font*(int)> font_for_;
     int page_ = 0;
+    int anchor_ = 0;     // first row of the page the user chose; a turn and back returns to it
     int down_row_ = -1;  // row under the press, -1 if in the pager / outside
 };
 
