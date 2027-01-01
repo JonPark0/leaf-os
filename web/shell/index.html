@@ -51,10 +51,12 @@
       <h2 class="pt-pane__title" id="device-title">Device</h2>
       <code class="pt-mono pt-quiet pt-tnum lo-version" id="version" title="Firmware version">…</code>
       <span class="lo-mic" id="mic" role="status" title="The firmware has not asked for the microphone"><span class="lo-mic-word" id="mic-word">Mic off</span><span class="pt-progress lo-mic-level" id="mic-level" aria-hidden="true"><span class="pt-progress__fill"></span></span></span>
+      <button type="button" class="pt-link" id="rotate" data-label="Rotate" title="Turn the device: portrait, landscape, landscape the other way">Rotate</button>
       <button type="button" class="pt-link pt-link--quiet" id="keys-word" data-label="Keys" aria-expanded="false" aria-controls="keys" aria-describedby="keys">Keys</button>
     </div>
     <div class="pt-pane__body lo-device-body" id="device-body">
       <div class="lo-stage" id="stage" hidden>
+        <div class="lo-turn" id="turn">
         <div class="lo-unit" id="unit">
           <div class="lo-screen" id="screen">
             <canvas id="panel" width="480" height="800" role="img" aria-label="LEAF OS screen" aria-describedby="keys"></canvas>
@@ -66,6 +68,7 @@
             <button type="button" class="pt-link lo-key lo-key-a" id="key-a" data-label="A" aria-label="Side key A">A</button>
             <button type="button" class="pt-link lo-key lo-key-b" id="key-b" data-label="B" aria-label="Side key B">B</button>
           </div>
+        </div>
         </div>
         <div class="lo-under" id="under">
           <p class="pt-caption pt-quiet lo-hint" id="hint">Tap the screen. Pull down from the top for quick settings; swipe up from the bottom to go home.</p>
@@ -137,7 +140,7 @@
     <div class="pt-pane__head" id="motion-head">
       <h2 class="pt-pane__title" id="motion-title">Motion</h2>
       <button type="button" class="pt-link" id="motion-flat" data-label="Flat" title="Lying flat, face up">Flat</button>
-      <button type="button" class="pt-link" id="motion-upright" data-label="Upright" title="Held upright in portrait, top edge up">Upright</button>
+      <button type="button" class="pt-link" id="motion-upright" data-label="Upright" title="Held upright, as it is drawn">Upright</button>
       <button type="button" class="pt-link" id="motion-shake" data-label="Shake" title="A short shake on top of the tilt">Shake</button>
       <button type="button" class="pt-link lo-unavailable" id="motion-device" data-label="Use Device Motion" aria-pressed="false">Use Device Motion</button>
       <button type="button" class="pt-link pt-pane__more" id="motion-more" data-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="motion-menu" aria-label="More: Motion" hidden>More</button>
