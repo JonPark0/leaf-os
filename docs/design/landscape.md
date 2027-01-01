@@ -9,7 +9,7 @@ nav_title: "Landscape"
 
 Status: approved, 2027-01-01. Built so far: stages 1 (the turn, the setting
 without Auto, the emulator, home, quick settings and the list screens), 2 (the
-remaining system screens) and 3 (the reader).
+remaining system screens), 3 (the reader) and 4 (Lua apps).
 
 ## Goal
 

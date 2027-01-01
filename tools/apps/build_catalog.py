@@ -117,6 +117,8 @@ def build_entry(app_dir, errors):
             err(f"unknown part in uses: {u} (known: {', '.join(sorted(KNOWN_USES))})")
     if uses and api.isdigit() and int(api) < 2:
         err("uses needs api = 2 or later")
+    if m.get("rotate", "no") not in ("yes", "no"):
+        err("rotate must be yes or no")
     entry = m.get("entry") or "main.lua"
 
     files, total = [], 0

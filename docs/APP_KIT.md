@@ -52,6 +52,7 @@ order      = 20
 | `api` | 1 | lowest Lua API level the app needs (see below) |
 | `net` | none | hosts `http.get` may reach, comma separated |
 | `uses` | none | device parts the app may use: `led`, `buzzer`, `imu`, `mic` (API level 2) |
+| `rotate` | `no` | `yes`: the app also works in landscape (see below) |
 | `icon` | `note` | a name in `icon.m5i`, or a built-in UI icon name |
 | `entry` | `main.lua` | the script to run |
 | `order` | 100 | home-grid sort, ascending |
@@ -64,6 +65,13 @@ level goes up when a binding is added, and existing bindings keep their
 behaviour within a level. An app whose `api` is higher opens to a "needs a
 firmware update" message instead of running. 설정 → 정보 shows the level. An app
 with `uses` needs `api = 2`: older firmware would run it without the bindings.
+
+**Landscape.** Without `rotate = yes` the app always runs in portrait, whatever
+the orientation setting. With it, the app opens in the orientation the user
+chose and can turn while it runs: the script keeps running and `on_draw` is
+called again. Take every position from `g.w()` and `g.h()` inside `on_draw` and
+`on_touch` (480 × 800 or 800 × 480) instead of keeping them. Firmware before
+this key ignores it and stays in portrait, so the API level is still 2.
 
 **Network permission.** `http.get` only reaches hosts listed in `net` (exact
 match, no wildcards); any other URL returns `nil, "permission"`. Without `net`
@@ -97,7 +105,7 @@ going).
 | `on_tick()`  | once per kernel tick while foregrounded | keep it cheap |
 
 Return a truthy value from any of them to ask the host to repaint. Coordinates
-are portrait 480 × 800. A back button sits at the top-left (~`0..112, 42..92`) —
+are those of the screen: 480 × 800, or 800 × 480 in landscape. A back button sits at the top-left (~`0..112, 42..92`) —
 leave that corner clear.
 
 The status bar strip at the top never reaches the app, and the bottom 40 px are
@@ -116,7 +124,7 @@ in order. A swipe of 60 px up from that band closes the app instead. With
 - `g.text(x, y, s [, ink])`  top-left at (x, y), system UI font
 - `g.textw(s) -> px`, `g.line_h() -> px`
 - `g.icon(x, y, name [, ink])`  from this app's `icon.m5i`, else the UI sheet
-- `g.w()`, `g.h()`
+- `g.w()`, `g.h()`  the screen's size as it is turned now
 
 ### sys
 - `sys.now() -> unix`, `sys.clock() -> {y, mo, d, h, mi}` (local time)
@@ -168,7 +176,8 @@ until the app is opened again), `"asking"` (the prompt is opening),
   raised to 100), 0 Hz is silence; 1 to 5000 ms. `buzzer.stop()`.
 - `imu.read() -> ax, ay, az, gx, gy, gz`  in the screen's axes: x right, y
   down, z out of the screen. Acceleration in m/s² is the reaction to gravity:
-  flat and face up is `z = 9.81`, upright in portrait `y = -9.81`. Turn rates
+  flat and face up is `z = 9.81`, upright `y = -9.81`, also in landscape (the
+  axes turn with the screen). Turn rates
   in deg/s by the right-hand rule: `gx > 0` while the top edge comes towards
   you, `gy > 0` the right edge, `gz > 0` counter-clockwise as you look at it.
   The first read wakes the sensor (about 50 ms; the very first after boot

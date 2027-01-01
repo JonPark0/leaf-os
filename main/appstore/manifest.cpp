@@ -88,6 +88,7 @@ AppManifest parseManifest(const std::string& text)
         else if (k == "entry")      { if (!v.empty()) m.entry = v; }
         else if (k == "order")      { int n; if (parseInt(v, n)) m.order = n; }
         else if (k == "api")        { int n; if (parseInt(v, n) && n > 0) m.api = n; }
+        else if (k == "rotate")     m.rotate = lower(v) == "yes";
         else if (k == "net")        m.net = splitList(v);
         else if (k == "uses") {
             m.uses.clear();

@@ -128,7 +128,8 @@ end
 function on_draw()
   g.clear()
   local w, h = g.w(), g.h()
-  local cx, cy = w // 2, 380
+  local wide = w > h
+  local cx, cy = w // 2, wide and 230 or 380
   if not S.ok then
     local msg = S.err == "permission" and tr("app.txt의 uses에 imu가 없습니다", "app.txt does not list imu in uses")
              or tr("기울기 센서를 찾지 못했습니다", "No motion sensor found")
@@ -136,10 +137,12 @@ function on_draw()
     return
   end
 
+  local state = S.level and tr("수평입니다", "Level") or tr("수평이 아닙니다", "Not level")
   if S.mode == "facedown" then
     centered(cy, tr("화면이 아래를 향합니다", "The screen is facing down"))
     return
   elseif S.mode == "flat" then
+    if wide then cx, cy = 230, 260 end               -- the numbers go on the right
     ring(cx, cy, RING, 3)
     g.rect(cx - RING + 8, cy, 2 * RING - 16, 1, 3)    -- cross hairs
     g.rect(cx, cy - RING + 8, 1, 2 * RING - 16, 3)
@@ -151,6 +154,14 @@ function on_draw()
     local d = math.sqrt(bx * bx + by * by)
     if d > reach then bx, by = bx * reach / d, by * reach / d end
     disc(cx + math.floor(bx + 0.5), cy + math.floor(by + 0.5), BUBBLE, 3)
+    if wide then
+      local rx, step = 590, g.line_h() + 16
+      local function line(i, s) g.text(rx - g.textw(s) // 2, cy - 2 * step + i * step, s) end
+      line(0, string.format("%s %s\xC2\xB0", tr("좌우", "X"), fmt(S.x)))
+      line(1, string.format("%s %s\xC2\xB0", tr("앞뒤", "Y"), fmt(S.y)))
+      line(3, state)
+      return
+    end
     local y = cy + RING + 40
     centered(y, string.format("%s %s\xC2\xB0    %s %s\xC2\xB0",
       tr("좌우", "X"), fmt(S.x), tr("앞뒤", "Y"), fmt(S.y)))
@@ -160,6 +171,5 @@ function on_draw()
     centered(cy + 40, tr("세워서 잰 기울기", "Turn while upright"))
   end
 
-  local state = S.level and tr("수평입니다", "Level") or tr("수평이 아닙니다", "Not level")
   centered(h - 140, state)
 end

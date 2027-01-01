@@ -31,6 +31,7 @@ struct AppManifest {
     bool has_version = false;  // version_str parsed
     int api = 1;
     int order = 100;
+    bool rotate = false;       // works in landscape too (`rotate = yes`)
     std::vector<std::string> net;   // lower-cased host names
     std::vector<std::string> uses;  // device parts it may use (knownUse), lower-cased
 };

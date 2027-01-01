@@ -79,6 +79,13 @@ class Device {
         set: f => { make = Object.assign(async (...a) => (window.leafModule = await f(...a)), f); },
       });
     });
+    await d.context.route(/^https:\/\/[a-z-]+\.open-meteo\.com\//, r => r.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: r.request().url().includes('geocoding')
+        ? { results: [{ latitude: 37.57, longitude: 126.98 }] }
+        : { current: { temperature_2m: -12.3, weather_code: 2, is_day: 1 },
+            daily: { temperature_2m_max: [-3.1], temperature_2m_min: [-14.8] } },
+    }));
     if (orient !== null) {
       await d.context.addInitScript(([o, l, px]) => {
         if (localStorage.getItem('leafos.nvs.settings.lang')) return;
@@ -105,6 +112,21 @@ class Device {
     await pause(500);
     await d.sync();
     return d;
+  }
+
+  // Put an app on the card and restart.
+  async install(id, files) {
+    await this.page.evaluate(([dir, all]) => {
+      const M = window.leafModule;
+      M.FS.mkdirTree(dir);
+      for (const [name, text] of Object.entries(all)) M.FS.writeFile(`${dir}/${name}`, text);
+      return new Promise((ok, bad) => M.FS.syncfs(false, e => (e ? bad(e) : ok())));
+    }, [`/sd/apps/${id}`, files]);
+    await this.page.reload();
+    await this.waitLog(/home ready/, 0, 30000);
+    await this.draw(this.setting);
+    await pause(500);
+    await this.sync();
   }
 
   // Have a freshly loaded page draw the device turned.
@@ -274,13 +296,31 @@ const password = async d => {
   }
   await pause(400);
 };
+// The Lua apps start on a new row of home, after the four built-in tiles.
+const appTile = (d, i) => d.tile((wide(d) ? 5 : 6) + i);
+const CLOCK = 0, WEATHER = 1, LEVEL = 2, SOUND = 3;
 // The sound meter asks for the microphone the first time.
 const micQuestion = async d => {
   const from = await d.mark();
-  await d.tile(wide(d) ? 8 : 9);
+  await appTile(d, SOUND);
   await d.waitLog(/push 'micask'/, from);
   await d.sync();
   await pause(400);
+};
+
+// Allow, once the page takes a tap: a second after it shows.
+const sound = async d => {
+  await micQuestion(d);
+  await pause(1800);
+  const from = await d.mark();
+  await d.tap(d.w - 100, d.h - 40);
+  await d.waitLog(/pop ->/, from);
+  await d.sync();
+  await pause(700);
+};
+const weather = async d => {
+  await d.opens('weather', () => appTile(d, WEATHER));
+  await pause(1200);                                         // two requests
 };
 
 const openBook = async (d, name) => {
@@ -323,6 +363,10 @@ const SCREENS = [
   ['update', page('update', 7), true],
   ['about', page('about', 8), true],
   ['micask', micQuestion, true],
+  ['clock', d => d.opens('clock', () => appTile(d, CLOCK)), true],
+  ['weather', weather, true],
+  ['level', d => d.opens('level', () => appTile(d, LEVEL)), true],
+  ['sound', sound, true],
 ];
 
 // --- the run -------------------------------------------------------------------
@@ -435,6 +479,64 @@ async function passwordCase(browser, url, from) {
   };
   const [after, before] = await Promise.all([typed(true), typed(false)]);
   if (after !== before) throw new Error('the password changed in the turn');
+}
+
+// An app without `rotate` runs in portrait and leaves home as it was, with one
+// refresh each way.
+async function oldAppCase(browser, url, orient) {
+  const d = await Device.open(browser, url, { orient });
+  const main = await d.page.evaluate(() => window.leafModule.FS.readFile('/sd/apps/clock/main.lua', { encoding: 'utf8' }));
+  await d.install('old', { 'app.txt': 'name = Old\nversion = 1.0.0\napi = 1\norder = 1\n', 'main.lua': main });
+  const before = await d.body();
+  const turn = async (act, want) => {
+    const from = await d.mark();
+    await act();
+    await pause(900);
+    if (d.orient !== want) throw new Error(`the screen is ${ORIENT[d.orient]}, not ${ORIENT[want]}`);
+    const flushes = (await d.log()).slice(from).match(/flush \w+ +dirty=\(0,0 (480x800|800x480)\)/g) || [];
+    if (flushes.length !== 1) throw new Error(`${flushes.length} full-screen refreshes, not 1`);
+  };
+  await turn(() => d.opens('old', () => appTile(d, 0)), 0);
+  await turn(() => d.back(), orient);
+  if (await d.body() !== before) throw new Error('home looks different afterwards');
+  await d.context.close();
+}
+
+// A turn keeps the script running, and it sees the turned size and axes.
+async function probeCase(browser, url) {
+  const d = await Device.open(browser, url, { orient: 0 });
+  await d.install('probe', {
+    'app.txt': 'name = Probe\nversion = 1.0.0\napi = 2\nuses = imu\nrotate = yes\norder = 1\n',
+    'main.lua': `local shows = 0
+function on_show() shows = shows + 1; return true end
+function on_draw()
+  g.clear()
+  local ax, ay, az, gx, gy, gz = imu.read()
+  sys.log(string.format("probe %d %dx%d a %.0f %.0f %.0f g %.0f %.0f %.0f", shows, g.w(), g.h(), ax, ay, az, gx, gy, gz))
+end`,
+  });
+  // Held with the top of each orientation up: y is -9.8 there. The page sends
+  // its own readings only when they change.
+  const sees = async (sample, want, act) => {
+    await d.page.evaluate(s => window.leafModule._leaf_imu_set(...s), sample);
+    const from = await d.mark();
+    await act();
+    const got = (await d.waitLog(/probe (\d+ \d+x\d+ a [-\d ]+ g -?\d+ -?\d+ -?\d+)/, from))[1];
+    if (got !== want) throw new Error(`the app saw "${got}", not "${want}"`);
+  };
+  const next = async () => {
+    await quick(d);
+    await d.tap(...orientButton(d));
+    await pause(1000);
+    d.setting = (d.setting + 1) % 3;
+    await d.sync();
+  };
+  await sees([1, -10, 2, 3, 4, 5], '1 480x800 a 1 -10 2 g 3 4 5', () => d.opens('probe', () => appTile(d, 0)));
+  await next();
+  await sees([10, 1, 2, 4, -3, 5], '2 800x480 a 1 -10 2 g -3 -4 5', () => d.back());
+  await next();
+  await sees([-10, -1, 2, 4, -3, 5], '3 800x480 a 1 -10 2 g 3 4 5', () => d.back());
+  await d.context.close();
 }
 
 // The reader keeps its place: after a turn the page holds the text that opened
@@ -558,6 +660,9 @@ async function main() {
     () => one('the reader keeps its place from portrait', () => readerCase(browser, url, 0)),
     () => one('the reader keeps its place from landscape', () => readerCase(browser, url, 1)),
     () => one('the reader panel stays open', () => panelCase(browser, url)),
+    () => one('a portrait app from landscape', () => oldAppCase(browser, url, 1)),
+    () => one('a portrait app from flipped', () => oldAppCase(browser, url, 2)),
+    () => one('a Lua app keeps running through a turn', () => probeCase(browser, url)),
     () => one('a list keeps its page', () => pageCase(browser, url)),
     () => one('the setting', () => settingCase(browser, url)),
   ].filter(Boolean);

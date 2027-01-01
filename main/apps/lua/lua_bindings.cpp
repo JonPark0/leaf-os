@@ -404,6 +404,8 @@ int imu_read(lua_State* L)
     hal::imu::Sample s{};
     const LuaApp::Access a = app_or_err(L)->imuRead(s);
     if (a != LuaApp::Access::Ok) return access_err(L, a);
+    core::toScreenAxes(core::orientation(), s.ax, s.ay);
+    core::toScreenAxes(core::orientation(), s.gx, s.gy);
     for (float v : {s.ax, s.ay, s.az, s.gx, s.gy, s.gz}) lua_pushnumber(L, v);
     return 6;
 }

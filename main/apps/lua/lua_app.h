@@ -16,6 +16,10 @@
  * called, and on_show / on_hide wait their turn. on_draw and the script's top
  * level cannot wait that way, so http.get there blocks.
  *
+ * An app with `rotate = yes` runs in landscape too. A turn keeps the script
+ * running: g.w() / g.h() and the axes of imu.read() follow the screen, and
+ * on_draw runs again.
+ *
  * The Lua state gets base/table/string/math/utf8/coroutine plus the host
  * libraries g / sys / store / http / json / led / buzzer / imu / mic (see
  * lua_bindings). io / os / package / debug and dofile/loadfile/load are
@@ -57,6 +61,8 @@ public:
     ~LuaApp() override;
 
     void onCreate(const AppContext& ctx) override;
+    void onLayout() override;
+    bool supportsLandscape() const override { return manifest_.rotate; }
     void onResume() override;
     void onPause() override;
     void onDestroy() override;
