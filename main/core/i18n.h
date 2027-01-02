@@ -90,6 +90,10 @@ enum Lang { Ko = 0, En = 1 };
     X(USE_BUZZER,         "부저",                "Buzzer")                      \
     X(USE_IMU,            "움직임 센서",         "Motion sensor")               \
     X(USE_MIC,            "마이크",              "Microphone")                  \
+    X(USE_ALARM,          "알람",                "Alarm")                       \
+    X(ALARM_RINGING,      "뒤집거나 이 화면을 나가면 5분 뒤 다시 울립니다.", "Turn it face down or leave this page to snooze for 5 minutes.") \
+    X(ALARM_SNOOZED,      "%s에 다시 울립니다.", "Rings again at %s.")          \
+    X(ALARM_DISMISS,      "해제",                "Dismiss")                     \
     X(MIC_ASK,            "이 앱이 마이크를 사용하려고 합니다.", "This app wants to use the microphone.") \
     X(MIC_ASK_NOTE,       "답은 기억됩니다. 앱을 지우면 다시 묻습니다.", "Your answer is kept; deleting the app asks again.") \
     X(MIC_ALLOW,          "허용",                "Allow")                       \
@@ -139,6 +143,7 @@ enum Lang { Ko = 0, En = 1 };
     X(DISP_READ_FAMILY,   "읽기 글꼴",           "Reader font")                  \
     X(DISP_READ_SIZE,     "읽기 크기",           "Reader size")                  \
     X(DISP_TOUCH_PAD,     "터치 여백",           "Touch padding")                \
+    X(DISP_PARTIAL,       "부분 새로고침만 (실험)", "Partial refresh only (beta)") \
     X(DISP_BATT_GAUGE,    "배터리 게이지",       "Battery gauge")                \
     X(DISP_BRIGHT_GAUGE,  "밝기 게이지",         "Brightness gauge")             \
     X(DISP_RESTORE,       "기본값 복원",         "Restore defaults")             \

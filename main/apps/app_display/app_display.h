@@ -14,7 +14,8 @@
 namespace apps {
 
 // "화면 / 글꼴" sub-page: −/+ steppers for front-light brightness plus the
-// system (UI) and reader font faces and sizes, the screen orientation, and a
+// system (UI) and reader font faces and sizes, the screen orientation, the
+// periodic full refresh on or off, and a
 // restore-defaults button.
 // Brightness is applied live; font choices are saved to core::Settings — the
 // reader font picks up on next open, the system font on next boot (a restart
@@ -41,6 +42,8 @@ private:
     std::array<ui::Button, kRowCount> plus_;
     ui::Label    pad_name_;
     ui::Checkbox pad_;
+    ui::Label    partial_name_;
+    ui::Checkbox partial_;
     ui::Label    orient_name_;
     ui::Button   orient_;
     ui::Button   defaults_;

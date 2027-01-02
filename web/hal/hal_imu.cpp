@@ -8,7 +8,7 @@
 #include "sensor_math.h"
 
 namespace {
-bool s_used[2] = {};   // by hal::imu::User
+bool s_used[3] = {};   // by hal::imu::User
 hal::imu::Sample s_sample = {0.0f, 0.0f, hal::sensor::kGravity, 0.0f, 0.0f, 0.0f};
 }  // namespace
 
@@ -30,9 +30,9 @@ bool read(Sample& out)
     return true;
 }
 
-bool readAccel(float& ax, float& ay, float& az)
+bool readAccel(float& ax, float& ay, float& az, User who)
 {
-    s_used[static_cast<int>(User::Auto)] = true;
+    s_used[static_cast<int>(who)] = true;
     ax = s_sample.ax;
     ay = s_sample.ay;
     az = s_sample.az;

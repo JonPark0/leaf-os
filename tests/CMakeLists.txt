@@ -190,3 +190,17 @@ target_include_directories(test_calculator PRIVATE ${LUA_DIR} ${CMAKE_CURRENT_SO
 target_compile_definitions(test_calculator PRIVATE
     CALCULATOR="${CMAKE_CURRENT_SOURCE_DIR}/../apps/calculator/main.lua")
 add_test(NAME calculator COMMAND test_calculator)
+
+# core/alarm.h: when the alarm rings, snoozes and stops (header-only).
+add_executable(test_alarm
+    test_main.cpp
+    test_alarm.cpp)
+target_include_directories(test_alarm PRIVATE ${CORE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(MSVC)
+    target_compile_options(test_alarm PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(test_alarm PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME alarm COMMAND test_alarm)

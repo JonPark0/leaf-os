@@ -105,7 +105,8 @@ AppManifest parseManifest(const std::string& text)
 
 bool knownUse(const std::string& use)
 {
-    return use == "led" || use == "buzzer" || use == "imu" || use == "mic";
+    return use == "led" || use == "buzzer" || use == "imu" || use == "mic" ||
+           use == "alarm";
 }
 
 bool usesPart(const AppManifest& m, const char* use)

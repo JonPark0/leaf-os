@@ -5,6 +5,7 @@
 #include <cstring>
 #include <strings.h>
 
+#include "display_manager.h"
 #include "hal_power.h"
 #include "hal_storage.h"
 #include "i18n.h"
@@ -72,6 +73,12 @@ int stepPreset(const int* presets, int n, int cur, int dir)
     }
     return presets[std::clamp(idx + dir, 0, n - 1)];
 }
+
+void setPartialOnly(bool on)
+{
+    core::Settings::instance().setPartialOnly(on);
+    core::DisplayManager::instance().setPartialOnly(on);
+}
 }  // namespace
 
 void DisplayApp::rescan()
@@ -131,6 +138,16 @@ void DisplayApp::onCreate(const AppContext& ctx)
     });
     screen_.add(&pad_);
 
+    partial_name_.setFont(ctx.ui_font);
+    partial_name_.setText(tr(DISP_PARTIAL));
+    partial_name_.setAlign(ui::Label::Align::Left);
+    screen_.add(&partial_name_);
+
+    partial_.setFont(ctx.ui_font);
+    partial_.setChecked(core::Settings::instance().partialOnly());
+    partial_.onToggle([](bool on) { setPartialOnly(on); });
+    screen_.add(&partial_);
+
     orient_name_.setFont(ctx.ui_font);
     orient_name_.setText(tr(ORIENT_TITLE));
     orient_name_.setAlign(ui::Label::Align::Left);
@@ -153,8 +170,8 @@ void DisplayApp::onCreate(const AppContext& ctx)
     refresh();
 }
 
-// One column in portrait. In landscape two of four rows: brightness, the system
-// font and the orientation on the left, the reader font and the rest on the
+// One column in portrait. In landscape two of five rows: brightness, the system
+// font, the orientation and the refresh on the left, the reader font and the rest on the
 // right, and the note below both.
 void DisplayApp::onLayout()
 {
@@ -164,7 +181,7 @@ void DisplayApp::onLayout()
     const int top = bodyTop();
 
     if (!m::isLandscape()) {
-        constexpr int kRowH = 64, kGap = 12;
+        constexpr int kRowH = 60, kGap = 10;
         auto rowY = [&](int i) { return top + i * (kRowH + kGap); };
         for (int r = 0; r < kRowCount; ++r) {
             name_[r].setBounds({16, rowY(r), 130, kRowH});
@@ -176,13 +193,15 @@ void DisplayApp::onLayout()
         pad_.setBounds({330, rowY(kRowCount), 130, kRowH});
         orient_name_.setBounds({16, rowY(kRowCount + 1), 130, kRowH});
         orient_.setBounds({150, rowY(kRowCount + 1), 258, kRowH});
-        const int by = rowY(kRowCount + 2) + 4;
+        partial_name_.setBounds({16, rowY(kRowCount + 2), 310, kRowH});
+        partial_.setBounds({330, rowY(kRowCount + 2), 130, kRowH});
+        const int by = rowY(kRowCount + 3) + 4;
         defaults_.setBounds({16, by, 200, 52});
         note_.setBounds({16, by + 64, 448, kNoteH});
         return;
     }
 
-    constexpr int kRows = 4, kGap = 10, kColGap = 24, kStepW = 48, kMinValueW = 88;
+    constexpr int kRows = 5, kGap = 8, kColGap = 24, kStepW = 48, kMinValueW = 88;
     const int colW = (m::screenW() - 2 * m::kMargin - kColGap) / 2;
     const int noteY = m::screenH() - m::kMargin / 2 - kNoteH;
     const int rowH = std::clamp((noteY - top) / kRows - kGap, 48, 64);
@@ -212,6 +231,9 @@ void DisplayApp::onLayout()
     const core::Rect p = cell(1, 2);
     pad_name_.setBounds({p.x, p.y, p.w - 88, p.h});
     pad_.setBounds({p.right() - 80, p.y, 80, p.h});
+    const core::Rect q = cell(0, 4);
+    partial_name_.setBounds({q.x, q.y, q.w - 88, q.h});
+    partial_.setBounds({q.right() - 80, q.y, 80, q.h});
     defaults_.setBounds(cell(1, 3));
     note_.setBounds({m::kMargin, noteY, m::screenW() - 2 * m::kMargin, kNoteH});
 }
@@ -275,6 +297,8 @@ void DisplayApp::applyDefaults()
     st.setUiRowPad(d);
     ui::ListView::setGlobalRowPadding(d ? 12 : 0);
     pad_.setChecked(d);
+    setPartialOnly(true);
+    partial_.setChecked(true);
     refresh();
 }
 

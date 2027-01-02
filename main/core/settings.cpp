@@ -30,6 +30,8 @@ bool Settings::init()
     if (hal::nvs::getInt("rfsize", &i)) read_font_size_ = i;
     if (hal::nvs::getInt("rmargin", &i)) read_margin_ = i;
     if (hal::nvs::getInt("rlextra", &i)) read_line_extra_ = i;
+    if (hal::nvs::getInt("ponly", &i)) partial_only_ = (i != 0);
+    if (hal::nvs::getInt("alarm", &i)) alarm_ = i;
     if (hal::nvs::getInt("rsplit", &i)) read_split_ = (i != 0);
     if (hal::nvs::getInt("uifsize", &i)) ui_font_size_ = i;
     if (hal::nvs::getInt("uipad", &i)) ui_row_pad_ = i;
@@ -127,6 +129,22 @@ void Settings::setReadSplitLines(bool v)
     if (v == read_split_) return;
     read_split_ = v;
     putInt("rsplit", v ? 1 : 0);
+    commit();
+}
+
+void Settings::setPartialOnly(bool v)
+{
+    if (v == partial_only_) return;
+    partial_only_ = v;
+    putInt("ponly", v ? 1 : 0);
+    commit();
+}
+
+void Settings::setAlarm(int32_t packed)
+{
+    if (packed == alarm_) return;
+    alarm_ = packed;
+    putInt("alarm", packed);
     commit();
 }
 

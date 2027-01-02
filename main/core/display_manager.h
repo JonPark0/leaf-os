@@ -8,7 +8,7 @@
  *     app-to-app screen changes (RefreshHint::Page);
  *   - a clean OTP full mono refresh (~4 s) after kPartialLimit fast refreshes
  *     to clear ghosting, on requestFullClear(), and to rebuild the baseline
- *     after boot or any gray frame;
+ *     after boot or any gray frame. setPartialOnly() leaves out the counted one;
  *   - a full 4-gray refresh whenever the dirty area contains a gray value.
  *
  * UI coordinates are the turned screen's (orientation.h); flush() maps them to
@@ -16,6 +16,8 @@
  * 800 x 480 RAM via uiToRam(), verified on hardware.
  */
 #pragma once
+
+#include <atomic>
 
 #include "framebuffer.h"
 #include "geometry.h"
@@ -52,6 +54,10 @@ public:
     // over the limit schedules the deferred full clear for the next flush.
     void holdFullRefresh(bool hold);
     bool fullRefreshHeld() const { return fullHold_; }
+
+    // The user's choice (설정 -> 화면): no full refresh because of the count, only
+    // for a gray frame, a missing baseline or an explicit request.
+    void setPartialOnly(bool on) { partialOnly_ = on; }
 
     // Called once per kernel tick. No-op if nothing is pending.
     void flush();
@@ -113,6 +119,7 @@ private:
     uint32_t shownTurn_      = 0;      // the last one a flush has put on the panel
     int  packing_            = 0;      // flushes reading the framebuffer now
     bool fullHold_           = false;
+    std::atomic<bool> partialOnly_{false};
     bool ready_              = false;
 };
 

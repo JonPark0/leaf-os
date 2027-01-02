@@ -419,6 +419,34 @@ int mic_level(lua_State* L)
     return 1;
 }
 
+int alarm_get(lua_State* L)
+{
+    core::Alarm al;
+    const LuaApp::Access a = app_or_err(L)->alarmGet(al);
+    if (a != LuaApp::Access::Ok) return access_err(L, a);
+    lua_pushboolean(L, al.on);
+    lua_pushinteger(L, al.hour);
+    lua_pushinteger(L, al.minute);
+    lua_pushinteger(L, al.days);
+    return 4;
+}
+
+int alarm_set(lua_State* L)
+{
+    core::Alarm al;
+    al.on = lua_toboolean(L, 1);
+    al.hour = int_arg(L, 2, 0, 23);
+    al.minute = int_arg(L, 3, 0, 59);
+    al.days = static_cast<uint8_t>(lua_isnoneornil(L, 4) ? 0 : int_arg(L, 4, 0, 127));
+    return done(L, app_or_err(L)->alarmSet(al));
+}
+
+int sys_fullscreen(lua_State* L)
+{
+    lua_pushboolean(L, app_or_err(L)->setFullscreen(lua_toboolean(L, 1)));
+    return 1;
+}
+
 // ---- table registration ----------------------------------------------
 
 void reg(lua_State* L, const char* tbl, const luaL_Reg* fns)
@@ -434,13 +462,15 @@ const luaL_Reg kG[] = {
     {nullptr, nullptr}};
 const luaL_Reg kSys[] = {
     {"now", sys_now}, {"ms", sys_ms}, {"clock", sys_clock}, {"battery", sys_battery},
-    {"wifi", sys_wifi}, {"lang", sys_lang}, {"log", sys_log}, {nullptr, nullptr}};
+    {"wifi", sys_wifi}, {"lang", sys_lang}, {"log", sys_log},
+    {"fullscreen", sys_fullscreen}, {nullptr, nullptr}};
 const luaL_Reg kStore[] = {{"get", store_get}, {"set", store_set}, {nullptr, nullptr}};
 const luaL_Reg kHttp[] = {{"get", http_get}, {nullptr, nullptr}};
 const luaL_Reg kJson[] = {{"decode", json_decode}, {nullptr, nullptr}};
 const luaL_Reg kLed[] = {{"set", led_set}, {"off", led_off}, {nullptr, nullptr}};
 const luaL_Reg kBuzzer[] = {{"tone", buzzer_tone}, {"stop", buzzer_stop}, {nullptr, nullptr}};
 const luaL_Reg kImu[] = {{"read", imu_read}, {nullptr, nullptr}};
+const luaL_Reg kAlarm[] = {{"get", alarm_get}, {"set", alarm_set}, {nullptr, nullptr}};
 const luaL_Reg kMic[] = {{"level", mic_level}, {nullptr, nullptr}};
 
 }  // namespace
@@ -474,6 +504,7 @@ void luaapp_open(lua_State* L)
     reg(L, "buzzer", kBuzzer);
     reg(L, "imu", kImu);
     reg(L, "mic", kMic);
+    reg(L, "alarm", kAlarm);
 
     // `print` -> sys.log
     lua_pushcfunction(L, sys_log);

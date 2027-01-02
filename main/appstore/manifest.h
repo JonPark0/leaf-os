@@ -37,7 +37,7 @@ struct AppManifest {
 };
 
 // The device parts an app can list in `uses` (Lua API level 2): "led",
-// "buzzer", "imu", "mic".
+// "buzzer", "imu", "mic", "alarm".
 bool knownUse(const std::string& use);
 // `m` lists `use`.
 bool usesPart(const AppManifest& m, const char* use);
