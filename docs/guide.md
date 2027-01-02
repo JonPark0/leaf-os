@@ -19,10 +19,10 @@ both names where they differ.
 Everything acts when your finger lifts, with one refresh: an e-paper panel cannot
 animate. The side keys `A` and `B` change the front-light's brightness.
 
-Small changes use a fast partial refresh. Every so often, and on a change of
-screen, the panel does a full refresh, which flashes black once, to clear the
-ghosting partial refreshes leave. 빠른 설정 → 화면 지우기 / Clear screen does
-one on demand.
+Changes use a fast partial refresh. With 설정 → 화면 / 글꼴 → 부분 새로고침만 /
+Partial refresh only off, every so often the panel does a full refresh, which
+flashes black once, to clear the ghosting partial refreshes leave. 빠른 설정 →
+화면 지우기 / Clear screen does one on demand.
 
 ## Home
 
@@ -100,6 +100,12 @@ part marks it as new. Installed apps appear on the home screen.
 An app that wants the microphone asks the first time, once. Deleting the app
 forgets the answer.
 
+The clock's 설정 / Settings has the 12 or 24 h display, three faces for the digits
+and the alarm; a tap on the time hides everything else. The alarm rings in any
+app, as long as the device is on. Turn the device face down, or leave the page,
+and it rings again after 5 minutes; 해제 / Dismiss ends it. Unanswered, it stops
+after 10 minutes.
+
 Apps from elsewhere go in `/sd/apps/<id>/` by hand; see the
 [Lua app kit](APP_KIT.md).
 
@@ -111,7 +117,7 @@ Apps from elsewhere go in `/sd/apps/<id>/` by hand; see the
 
 | Page | Holds |
 |---|---|
-| 화면 / 글꼴 · Display & Fonts | brightness; system font and size; reader font and size; touch padding; orientation; the battery and brightness gauges in the status bar; restore defaults |
+| 화면 / 글꼴 · Display & Fonts | brightness; system font and size; reader font and size; touch padding; orientation; partial refresh only (experimental, on by default); the battery and brightness gauges in the status bar; restore defaults |
 | 제스처 · Gestures | the pull-down and swipe-up, on or off |
 | Wi-Fi | scan, join, forget, Wi-Fi on or off. Joined networks are remembered on the card, and when the last one is out of reach the strongest remembered network in range is joined on its own |
 | 시간 설정 · Date & Time | set the clock, or NTP sync over Wi-Fi |
