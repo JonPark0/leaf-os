@@ -1,7 +1,5 @@
 #include "text_layout.h"
 
-#include <cstring>
-
 namespace gfx {
 
 bool is_cjk_breakable(uint32_t cp)
@@ -15,70 +13,52 @@ bool is_cjk_breakable(uint32_t cp)
            (cp >= 0xFF00 && cp <= 0xFFEF);     // fullwidth forms
 }
 
-int wrap_text(const Font& font, const char* text, int max_width, Line* out, int max_lines)
+bool LineWrapper::next(Line& out)
 {
-    if (text == nullptr || out == nullptr || max_lines <= 0) return 0;
-    const char* end = text + std::strlen(text);
+    if (p_ >= end_ && !first_) return false;
+    first_ = false;
 
-    int nlines = 0;
-    const char* line_begin = text;
-    const char* p = text;
+    const char* const begin = p_;
+    const char* p = begin;
+    int w = 0;                       // width of [begin, p)
+    const char* brk = nullptr;       // the last place to break at
+    int brk_w = 0;                   // width up to it
 
-    int line_w = 0;
-    const char* brk_pos = nullptr;   // byte pos to break at
-    int brk_w = 0;                   // line width up to brk_pos
-
-    auto emit = [&](const char* stop, int w) {
-        if (nlines < max_lines) out[nlines++] = {line_begin, stop, w};
-    };
-
-    while (p < end) {
-        const char* cp_start = p;
-        const uint32_t cp = utf8_next(p, end);
+    while (p < end_) {
+        const char* const at = p;
+        const uint32_t cp = utf8_next(p, end_);
         if (cp == 0) break;
-
         if (cp == '\n') {
-            emit(cp_start, line_w);
-            line_begin = p;
-            line_w = 0;
-            brk_pos = nullptr;
-            if (nlines >= max_lines) return nlines;
-            continue;
+            out = {begin, at, w};
+            p_ = p;
+            return true;
         }
-
-        const int adv = font.advanceOf(cp);
 
         // Record a break opportunity: after a space, or between CJK chars.
         if (cp == ' ') {
-            brk_pos = p;             // break after the space
-            brk_w = line_w;          // trailing space not counted on this line
+            brk = p;                 // break after the space
+            brk_w = w;               // trailing space not counted on this line
         } else if (is_cjk_breakable(cp)) {
-            brk_pos = cp_start;      // break before this char
-            brk_w = line_w;
+            brk = at;                // break before this char
+            brk_w = w;
         }
 
-        if (line_w + adv > max_width && line_w > 0) {
-            if (brk_pos != nullptr && brk_pos > line_begin) {
-                emit(brk_pos, brk_w);
-                line_begin = brk_pos;
-                // re-measure the remainder that was already consumed past brk
-                line_w = font.measure(line_begin, static_cast<int>(p - line_begin));
-            } else {
-                emit(cp_start, line_w);         // hard cut before this glyph
-                line_begin = cp_start;
-                line_w = adv;
+        const int adv = font_.advanceOf(cp);
+        if (w + adv > max_width_ && w > 0) {
+            if (brk == nullptr || brk == begin) {
+                brk = at;            // hard cut before this glyph
+                brk_w = w;
             }
-            brk_pos = nullptr;
-            if (nlines >= max_lines) return nlines;
-        } else {
-            line_w += adv;
+            out = {begin, brk, brk_w};
+            p_ = brk;
+            return true;
         }
+        w += adv;
     }
 
-    if (line_begin < end || nlines == 0) {
-        emit(end, line_w);
-    }
-    return nlines;
+    out = {begin, end_, w};
+    p_ = end_;
+    return true;
 }
 
 }  // namespace gfx

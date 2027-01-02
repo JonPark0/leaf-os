@@ -6,8 +6,6 @@
 
 namespace gfx {
 namespace {
-constexpr int kMaxLinesPerRun = 600;
-
 uint32_t scalarsBetween(const char* a, const char* b)
 {
     uint32_t n = 0;
@@ -26,12 +24,10 @@ void Paginator::paginate(const book::Book& bk, const Font& font, const PageMetri
     const int lh = font.lineHeight() + m.line_extra;
     const int rule_h = m.rule_gap * 2 + 2;
 
-    static Line lines[kMaxLinesPerRun];
-
     int y = 0;                        // filled height on the current page
     bool page_open = false;
-    auto startPage = [&](uint32_t run, uint32_t line, uint32_t off) {
-        pages_.push_back({run, line, off});
+    auto startPage = [&](uint32_t run, uint32_t byte, uint32_t off) {
+        pages_.push_back({run, byte, off});
         y = 0;
         page_open = true;
     };
@@ -49,16 +45,18 @@ void Paginator::paginate(const book::Book& bk, const Font& font, const PageMetri
             continue;
         }
 
-        const int n = wrap_text(font, r.text.c_str(), m.width, lines, kMaxLinesPerRun);
-        for (int li = 0; li < n; ++li) {
-            const uint32_t line_off =
-                run_off + scalarsBetween(r.text.c_str(), lines[li].begin);
+        const char* const text = r.text.data();
+        const char* counted = text;   // line_off is the offset of this place
+        uint32_t line_off = run_off;
+        LineWrapper lines(font, text, text + r.text.size(), m.width);
+        for (Line l; lines.next(l);) {
+            line_off += scalarsBetween(counted, l.begin);
+            counted = l.begin;
             if (!page_open || y + lh > m.height) {
-                startPage(ri, static_cast<uint32_t>(li), line_off);
+                startPage(ri, static_cast<uint32_t>(l.begin - text), line_off);
             }
             y += lh;
         }
-        if (n == 0 && !page_open) startPage(ri, 0, run_off);  // empty run safety
     }
 
     if (pages_.empty()) pages_.push_back({0, 0, 0});

@@ -3,7 +3,7 @@
  *
  * Only the page-start positions are stored; the reader re-wraps the runs on the
  * current page when it draws, so memory stays O(pages) not O(lines). A page
- * start is a (run, line-within-run) pair plus the document scalar offset, so a
+ * start is a (run, byte-within-run) pair plus the document scalar offset, so a
  * reading position survives a re-pagination at a different size.
  */
 #pragma once
@@ -26,7 +26,7 @@ struct PageMetrics {
 
 struct PagePos {
     uint32_t run   = 0;   // index into Book
-    uint32_t line  = 0;   // wrapped-line index within that run (0 = run start)
+    uint32_t byte  = 0;   // where its first line starts in that run's text
     uint32_t offset = 0;  // document scalar offset of this position
 };
 

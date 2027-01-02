@@ -157,3 +157,24 @@ else()
 endif()
 
 add_test(NAME orientation COMMAND test_orientation)
+
+# gfx/: line breaking and the page table.
+set(GFX_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/gfx)
+add_executable(test_paginator
+    test_main.cpp
+    test_paginator.cpp
+    ${GFX_DIR}/font.cpp
+    ${GFX_DIR}/text_layout.cpp
+    ${GFX_DIR}/paginator.cpp
+    ${CORE_DIR}/framebuffer.cpp)
+target_include_directories(test_paginator PRIVATE ${GFX_DIR} ${BOOK_DIR} ${CORE_DIR}
+                           ${CMAKE_CURRENT_SOURCE_DIR}/../main/hal
+                           ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(MSVC)
+    target_compile_options(test_paginator PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(test_paginator PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME paginator COMMAND test_paginator)
