@@ -8,6 +8,7 @@ BACK = ← 返回
 SAVE = 保存
 CANCEL = 取消
 CLOSE = 关闭
+DONE = 完成
 CONNECT = 连接
 DELETE = 删除
 DEFAULT = 默认

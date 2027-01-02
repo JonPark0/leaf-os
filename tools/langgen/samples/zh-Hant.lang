@@ -8,6 +8,7 @@ BACK = ← 返回
 SAVE = 儲存
 CANCEL = 取消
 CLOSE = 關閉
+DONE = 完成
 CONNECT = 連線
 DELETE = 刪除
 DEFAULT = 預設
