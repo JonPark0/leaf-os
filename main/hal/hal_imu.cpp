@@ -31,13 +31,15 @@ constexpr uint8_t REG_CMD             = 0x7E;
 
 constexpr uint8_t CMD_SOFTRESET  = 0xB6;
 constexpr uint8_t PWR_CONF_SAVE  = 0x03;   // adv_power_save | fifo_self_wakeup (reset value)
-constexpr uint8_t PWR_CTRL_ON    = 0x0E;   // acc_en | gyr_en | temp_en
+constexpr uint8_t PWR_CTRL_ALL   = 0x0E;   // acc_en | gyr_en | temp_en
+constexpr uint8_t PWR_CTRL_ACC   = 0x04;   // acc_en
 constexpr uint8_t ACC_RANGE_8G   = 0x02;
 constexpr uint8_t GYR_RANGE_2000 = 0x00;
 constexpr int     kChunk         = 64;     // bytes of the config per I2C write (even)
 
 esp_err_t s_result = ESP_ERR_INVALID_STATE;   // until init() has run
-bool s_awake = false;
+uint8_t s_power = 0;            // PWR_CTRL as it is now; 0: suspended
+bool s_used[2] = {};            // by User
 
 esp_err_t wr(uint8_t reg, uint8_t v) { return hal::i2c::writeReg8(kAddr, reg, v, kFreq); }
 
@@ -69,7 +71,39 @@ void suspend()
 {
     wr(REG_PWR_CTRL, 0x00);
     wr(REG_PWR_CONF, PWR_CONF_SAVE);
-    s_awake = false;
+    s_power = 0;
+}
+
+// Turn on what the users need, or suspend it.
+void applyPower()
+{
+    const uint8_t want = s_used[static_cast<int>(User::App)]  ? PWR_CTRL_ALL
+                       : s_used[static_cast<int>(User::Auto)] ? PWR_CTRL_ACC : 0;
+    if (want == s_power) return;
+    if (want == 0) { suspend(); return; }
+    if (s_power == 0) {
+        // Out of advanced power save first; it needs 450 us before the next write.
+        wr(REG_PWR_CONF, 0x00);
+        esp_rom_delay_us(450);
+    }
+    wr(REG_PWR_CTRL, want);
+    if (want == PWR_CTRL_ALL) hal::sys::delayMs(50);   // the gyroscope's start-up time (45 ms)
+    else if (s_power == 0) hal::sys::delayMs(20);      // the accelerometer's first samples
+    s_power = want;
+}
+
+bool readAs(User who, Sample& out)
+{
+    s_used[static_cast<int>(who)] = true;
+    if (s_result == ESP_ERR_INVALID_STATE) init();
+    if (s_result != ESP_OK) return false;
+    applyPower();
+    uint8_t raw[12];
+    if (hal::i2c::readRegN(kAddr, REG_DATA_8, raw, sizeof(raw), kFreq) != ESP_OK) return false;
+    float v[6];
+    hal::sensor::decodeBmi270(raw, hal::sensor::kBmi270Mount, v);
+    out = {v[0], v[1], v[2], v[3], v[4], v[5]};
+    return true;
 }
 }  // namespace
 
@@ -103,29 +137,24 @@ esp_err_t init()
 
 bool ready() { return s_result == ESP_OK; }
 
-bool read(Sample& out)
+bool read(Sample& out) { return readAs(User::App, out); }
+
+bool readAccel(float& ax, float& ay, float& az)
 {
-    if (s_result == ESP_ERR_INVALID_STATE) init();
-    if (s_result != ESP_OK) return false;
-    if (!s_awake) {
-        // Out of advanced power save first; it needs 450 us before the next write.
-        wr(REG_PWR_CONF, 0x00);
-        esp_rom_delay_us(450);
-        wr(REG_PWR_CTRL, PWR_CTRL_ON);
-        hal::sys::delayMs(50);   // the gyroscope's start-up time (45 ms)
-        s_awake = true;
-    }
-    uint8_t raw[12];
-    if (hal::i2c::readRegN(kAddr, REG_DATA_8, raw, sizeof(raw), kFreq) != ESP_OK) return false;
-    float v[6];
-    hal::sensor::decodeBmi270(raw, hal::sensor::kBmi270Mount, v);
-    out = {v[0], v[1], v[2], v[3], v[4], v[5]};
+    Sample s;
+    if (!readAs(User::Auto, s)) return false;
+    ax = s.ax;
+    ay = s.ay;
+    az = s.az;
     return true;
 }
 
-void sleep()
+void release(User who)
 {
-    if (s_result == ESP_OK && s_awake) suspend();
+    s_used[static_cast<int>(who)] = false;
+    if (s_result == ESP_OK) applyPower();
 }
+
+bool inUse(User who) { return s_used[static_cast<int>(who)]; }
 
 }  // namespace hal::imu

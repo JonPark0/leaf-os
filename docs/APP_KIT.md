@@ -71,7 +71,9 @@ the orientation setting. With it, the app opens in the orientation the user
 chose and can turn while it runs: the script keeps running and `on_draw` is
 called again. Take every position from `g.w()` and `g.h()` inside `on_draw` and
 `on_touch` (480 × 800 or 800 × 480) instead of keeping them. Firmware before
-this key ignores it and stays in portrait, so the API level is still 2.
+this key ignores it and stays in portrait, so the API level is still 2. With
+the Auto orientation the screen does not turn while the app reads the IMU, nor
+for about two seconds after its last reading.
 
 **Network permission.** `http.get` only reaches hosts listed in `net` (exact
 match, no wildcards); any other URL returns `nil, "permission"`. Without `net`

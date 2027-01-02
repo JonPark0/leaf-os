@@ -39,6 +39,7 @@ inline constexpr core::OrientationSetting kOrientationChoices[] = {
     core::OrientationSetting::Portrait,
     core::OrientationSetting::Landscape,
     core::OrientationSetting::LandscapeFlipped,
+    core::OrientationSetting::Auto,
 };
 
 inline int bodyTop() { return ui::metrics::bodyTop(); }

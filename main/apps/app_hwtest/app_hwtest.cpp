@@ -217,7 +217,7 @@ void HwTestApp::releaseHardware()
     hal::led::off();
     hal::buzzer::stop();
     hal::mic::stop();
-    hal::imu::sleep();
+    hal::imu::release(hal::imu::User::App);
     mic_ok_ = false;
 }
 

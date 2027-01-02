@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "display_manager.h"
+#include "hal_imu.h"
 #include "hal_keys.h"
 #include "hal_power.h"
 #include "hal_storage.h"
@@ -19,6 +20,7 @@ constexpr int64_t kSettleUs      = 220'000;    // quiet time before a refresh
 constexpr int64_t kMaxDeferUs    = 2'000'000;  // refresh anyway under constant input
 constexpr int     kInputPeriodMs = 16;
 constexpr int     kRenderPeriodMs = 40;
+constexpr int64_t kAutoPeriodUs  = 500'000;    // Auto orientation: between readings
 constexpr int     kBrightStepPm  = 100;        // 10% per key event
 }  // namespace
 
@@ -75,6 +77,27 @@ void Kernel::layOut(apps::App* app)
     app->laid_out_w_ = screenW();
     app->onLayout();
     if (app->screen()) app->screen()->warnOutside(app->meta().id);
+}
+
+void Kernel::setAutoOrientation(bool on)
+{
+    if (on == auto_) return;
+    auto_ = on;
+    auto_rule_.reset();
+    next_sample_us_ = 0;
+    if (!on) hal::imu::release(hal::imu::User::Auto);
+}
+
+void Kernel::followDevice(int64_t now_us)
+{
+    if (!auto_ || now_us < next_sample_us_) return;
+    next_sample_us_ = now_us + kAutoPeriodUs;
+    float ax, ay, az;
+    if (hal::imu::inUse(hal::imu::User::App) || !hal::imu::readAccel(ax, ay, az)) {
+        auto_rule_.reset();
+        return;
+    }
+    wanted_ = auto_rule_.feed(ax, ay, az, now_us / 1000, wanted_);
 }
 
 void Kernel::applyOrientation()
@@ -257,6 +280,7 @@ void Kernel::stepInput()
 
     const int64_t t = hal::sys::nowUs();
     processNav();  // apply any queued push/pop before touching the stack
+    followDevice(t);
     applyOrientation();
     ui::Screen* scr = activeScreen();
     apps::App* app = stack_.empty() ? nullptr : stack_.back();

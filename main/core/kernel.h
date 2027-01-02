@@ -20,6 +20,7 @@
 #include <functional>
 #include <vector>
 
+#include "auto_orientation.h"
 #include "gesture.h"
 #include "hal_touch.h"
 #include "orientation.h"
@@ -63,6 +64,9 @@ public:
     // How the user wants the screen turned. Applied at the top of a tick with no
     // finger down; an app that does not support landscape stays in portrait.
     void setWantedOrientation(Orientation o) { wanted_ = o; }
+    // Follow how the device is held, from the orientation wanted so far. Holds
+    // still while the app in front reads the motion sensor.
+    void setAutoOrientation(bool on);
 
     // Direct-screen mode (no app stack) — used by bring-up tests only.
     void setScreen(ui::Screen* s) { direct_screen_ = s; }
@@ -108,6 +112,7 @@ private:
     // whole screen is painted.
     bool turnFor(const apps::App* app);
     void layOut(apps::App* app);       // onLayout, if the size changed since the last
+    void followDevice(int64_t now_us);  // Auto: sample the sensor when due
     void applyOrientation();           // turn under the app that is open
 
     std::vector<apps::App*> stack_;
@@ -115,6 +120,9 @@ private:
     bool       pending_pop_  = false;
     bool       pending_home_ = false;
     Orientation wanted_ = Orientation::Portrait;
+    bool       auto_ = false;
+    AutoOrientation auto_rule_;
+    int64_t    next_sample_us_ = 0;
     bool       turning_ = false;   // between beginTurn and the repaint
     const gfx::Font* ui_font_ = nullptr;
     ui::Screen* direct_screen_ = nullptr;

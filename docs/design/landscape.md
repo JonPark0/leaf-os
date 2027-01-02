@@ -7,9 +7,10 @@ nav_title: "Landscape"
 
 # Landscape on every screen
 
-Status: approved, 2027-01-01. Built so far: stages 1 (the turn, the setting
+Status: approved, 2027-01-01. All built: stages 1 (the turn, the setting
 without Auto, the emulator, home, quick settings and the list screens), 2 (the
-remaining system screens), 3 (the reader) and 4 (Lua apps).
+remaining system screens), 3 (the reader), 4 (Lua apps) and 5
+(Auto).
 
 ## Goal
 
@@ -134,8 +135,8 @@ does after a font change. Tap zones stay 30 / 40 / 30 % of the width.
 
 ## 6. Auto
 
-- Needs the sensor's x and y checked on a device first (`kBmi270Mount`;
-  only z is known).
+- The sensor's axes (`kBmi270Mount`) come from readings on a device: face up
+  and upright.
 - The kernel samples the accelerometer about twice a second. It turns only when
   one edge is clearly up (that axis over 0.7 g) for a full second. Lying flat,
   or upside-down portrait, keeps the current orientation.

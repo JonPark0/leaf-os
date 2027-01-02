@@ -38,7 +38,7 @@ bool Settings::init()
     if (hal::nvs::getInt("brgauge", &i)) bright_gauge_ = (i != 0);
     if (hal::nvs::getInt("gest", &i)) gestures_ = (i != 0);
     if (hal::nvs::getInt("orient", &i) && i >= 0 &&
-        i <= static_cast<int32_t>(OrientationSetting::LandscapeFlipped))
+        i <= static_cast<int32_t>(OrientationSetting::Auto))
         orientation_ = static_cast<OrientationSetting>(i);
 
     hal::nvs::getStr("uifam", &ui_font_family_);

@@ -50,7 +50,10 @@ Taps keep working everywhere. 설정 → 제스처 / Gestures turns both off. Th
 화면 지우기 / Clear screen, the battery and time, and a way into 설정.
 
 Orientation steps through portrait, landscape (the device's right edge up) and
-landscape flipped (its left edge up). 설정 → 화면 / 글꼴 has it too. Every system
+landscape flipped (its left edge up) and 자동 / Auto. Auto follows how you hold
+the device: hold it the new way for about a second and the screen turns. Lying
+flat, upside down or shaken, it stays as it is, and it waits while an app such
+as 수평계 uses the motion sensor. 설정 → 화면 / 글꼴 has it too. Every system
 screen and the reader turn; the reader keeps your place. SD apps turn
 if they say they can, as the four bundled ones do; the others stay in portrait.
 
