@@ -530,6 +530,45 @@ async function longParagraphCase(browser, url, orient) {
   await d.context.close();
 }
 
+// "Split at lines" in a .txt book's settings: the page changes, the place and the
+// setting stay. An .epub book has no such row (panelCase, reader_settings).
+async function splitCase(browser, url, orient) {
+  const d = await Device.open(browser, url, { orient });
+  const text = Array.from({ length: 900 }, (_, i) => `Line ${i} of the book.`).join('\n');
+  await d.page.evaluate(t => {
+    window.leafModule.FS.writeFile('/sd/Books/lines.txt', t);
+    window.leafModule.FS.writeFile('/sd/Books/.lines.txt.pos', '9000');
+  }, text);
+  const where = async mark => (await d.waitLog(/page (\d+)\/(\d+), text (\d+)\.\.(\d+)/, mark)).slice(1).map(Number);
+  let mark = await d.mark();
+  await openBook(d, 'lines.txt');
+  const joined = await where(mark);
+  await d.tap(d.w / 2, d.h / 2);
+  await pause(300);
+  const before = await d.body();
+  const toggle = async () => {
+    await d.tap(d.w - 60, STATUS_H + 29);
+    await pause(400);
+    const h = 320 + 58, top = (d.h - h) / 2, right = (d.w + 400) / 2;
+    await d.tap(right - 24 - 80, top + 64 + 3 * 58 + 29);
+    await pause(400);
+    if (SHOTS) await d.shot(path.join(SHOTS, `split-panel-${orient}-${LANG}.png`));
+    const m = await d.mark();
+    await d.tap(d.w / 2, top + h - 34);
+    return where(m);
+  };
+  const split = await toggle();
+  await pause(500);
+  if (SHOTS) await d.shot(path.join(SHOTS, `split-${orient}-${LANG}.png`));
+  if (split[1] < joined[1] * 1.5) throw new Error(`${split[1]} pages split, ${joined[1]} joined`);
+  if (!(split[2] <= 9000 && 9000 < split[3])) throw new Error(`the place 9000 is not on the page, ${split[2]}..${split[3]}`);
+  const back = await toggle();
+  if (back.join() !== joined.join()) throw new Error(`back to ${back}, not ${joined}`);
+  await pause(500);
+  if (await d.body() !== before) throw new Error('the page looks different after switching back');
+  await d.context.close();
+}
+
 // The ring after the weather app's big number is open.
 async function degreeCase(browser, url) {
   const d = await Device.open(browser, url, { orient: 0 });
@@ -793,6 +832,8 @@ async function main() {
     () => one('a list keeps its page', () => pageCase(browser, url)),
     () => one('a long paragraph in portrait', () => longParagraphCase(browser, url, 0)),
     () => one('a long paragraph in landscape', () => longParagraphCase(browser, url, 1)),
+    () => one('lines as paragraphs in portrait', () => splitCase(browser, url, 0)),
+    () => one('lines as paragraphs in landscape', () => splitCase(browser, url, 1)),
     FONT ? null : () => one('the degree ring is open', () => degreeCase(browser, url)),
     () => one('the enter key is translated', () => enterKeyCase(browser, url)),
     () => one('Auto follows the device', () => autoCase(browser, url)),

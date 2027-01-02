@@ -33,6 +33,7 @@ READ_TITLE = 阅读设置
 READ_FONT_SIZE = 字号
 READ_MARGIN = 页边距
 READ_LINE_GAP = 行距
+READ_SPLIT = 每行一段
 SET_DISPLAY = 显示 / 字体
 SET_WIFI_FMT = Wi-Fi: %s
 SET_WIFI_UNSET = 未设置

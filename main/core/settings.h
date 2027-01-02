@@ -33,6 +33,10 @@ public:
     int  readLineExtra() const { return read_line_extra_; }
     void setReadLineExtra(int px);
 
+    // A .txt file's lines are paragraphs of their own (off: blank lines part them).
+    bool readSplitLines() const { return read_split_; }
+    void setReadSplitLines(bool v);
+
     // System (UI) font, resolved from /sd/fonts at boot. Size 0 or a family "" =
     // "script default" (the embedded NanumGothic 22 px when no SD font matches).
     int  uiFontSize() const { return ui_font_size_; }
@@ -108,6 +112,7 @@ private:
     int  read_font_size_  = 22;
     int  read_margin_     = 24;
     int  read_line_extra_ = 0;
+    bool read_split_      = false;
     int  ui_font_size_    = 22;
     int  ui_row_pad_      = -1;   // -1 = unset (derive from language)
     int  language_        = 0;

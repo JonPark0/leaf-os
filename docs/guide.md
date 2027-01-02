@@ -71,7 +71,8 @@ with the book you read last at the top. A book also opens from 파일 / Files.
 - Tap the right third of the page for the next page, the left third for the
   previous one.
 - Tap the centre for the status bar, Back and 설정 / Settings: text size, margin
-  and line spacing. The typeface is in 설정 → 화면 / 글꼴.
+  and line spacing. A `.txt` book also has 줄마다 문단 / Split at lines: turn it on
+  for a file with one paragraph per line and no blank lines between them. The typeface is in 설정 → 화면 / 글꼴.
 - Your place is kept per book, in a hidden `.<book>.pos` file beside it, and
   survives a change of font or size.
 

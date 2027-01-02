@@ -33,6 +33,7 @@ READ_TITLE = 読書設定
 READ_FONT_SIZE = 文字サイズ
 READ_MARGIN = 余白
 READ_LINE_GAP = 行間
+READ_SPLIT = 行ごとに段落
 SET_DISPLAY = 画面 / フォント
 SET_WIFI_FMT = Wi-Fi: %s
 SET_WIFI_UNSET = 未設定

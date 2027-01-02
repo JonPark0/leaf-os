@@ -95,3 +95,38 @@ TEST(empty_input)
     EXPECT_EQ(b->runCount(), 0u);
     EXPECT_EQ(b->totalChars(), 0u);
 }
+
+// --- each line a paragraph ------------------------------------------------------
+
+namespace {
+std::unique_ptr<Book> parseLines(const std::string& s)
+{
+    return parseTxt(reinterpret_cast<const uint8_t*>(s.data()), s.size(), "", TxtBreaks::EveryLine);
+}
+}  // namespace
+
+TEST(every_line_is_a_paragraph)
+{
+    auto b = parseLines("One.\r\n  Two.  \nThree.\n\n\nFour.\n----\nFive.\n");
+    EXPECT_EQ(b->runCount(), 6u);
+    if (b->runCount() != 6) return;
+    EXPECT_STREQ(b->run(0).text, "One. ");
+    EXPECT_STREQ(b->run(1).text, "Two. ");
+    EXPECT_STREQ(b->run(2).text, "Three.");
+    EXPECT_STREQ(b->run(3).text, "Four.");
+    EXPECT_TRUE(b->run(4).rule);
+    EXPECT_STREQ(b->run(5).text, "Five.");
+    for (size_t i = 0; i < 6; ++i) EXPECT_TRUE(b->run(i).block_start);
+}
+
+// A reading position means the same place either way.
+TEST(both_ways_give_the_same_offsets)
+{
+    const std::string s = "  가나다  \n라마\n\n바사 \n\t아\n자차카\n***\n타파\n";
+    auto joined = parseTxt(s), lines = parseLines(s);
+    EXPECT_EQ(joined->totalChars(), lines->totalChars());
+    std::string a, b;
+    for (size_t i = 0; i < joined->runCount(); ++i) a += joined->run(i).text;
+    for (size_t i = 0; i < lines->runCount(); ++i) b += lines->run(i).text;
+    EXPECT_STREQ(a, b);
+}

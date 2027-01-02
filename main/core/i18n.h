@@ -52,6 +52,7 @@ enum Lang { Ko = 0, En = 1 };
     X(READ_FONT_SIZE,     "글자 크기",           "Text size")                    \
     X(READ_MARGIN,        "여백",                "Margin")                       \
     X(READ_LINE_GAP,      "줄 간격",             "Line spacing")                 \
+    X(READ_SPLIT,         "줄마다 문단",         "Split at lines")               \
     /* settings list */                                                         \
     X(SET_DISPLAY,        "화면 / 글꼴",         "Display & Fonts")              \
     X(SET_WIFI_FMT,       "Wi-Fi: %s",           "Wi-Fi: %s")                    \

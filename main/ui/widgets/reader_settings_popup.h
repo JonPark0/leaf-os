@@ -19,11 +19,14 @@ public:
     void setFont(const gfx::Font* f) { font_ = f; }
 
     // Available font sizes (px), from /sd/fonts; empty => embedded font only.
-    void configure(std::vector<int> sizes, int font_px, int margin_px, int line_extra);
+    // `split_lines` < 0 leaves that row out (it is for .txt books).
+    void configure(std::vector<int> sizes, int font_px, int margin_px, int line_extra,
+                   int split_lines);
 
     int fontPx() const;                 // -1 when no SD sizes are available
     int marginPx() const { return margin_; }
     int lineExtra() const { return line_extra_; }
+    bool splitLines() const { return split_ > 0; }
 
     void onChange(std::function<void()> cb) { on_change_ = std::move(cb); }
     void onClose(std::function<void()> cb) { on_close_ = std::move(cb); }
@@ -34,6 +37,7 @@ public:
 private:
     struct Hit { core::Rect r; int row; int delta; };  // delta 0 => close
 
+    int rows() const { return split_ < 0 ? 3 : 4; }
     core::Rect panel() const;
     void buildHits(std::vector<Hit>& out) const;
     void bump(int row, int delta);
@@ -43,6 +47,7 @@ private:
     int size_idx_ = -1;
     int margin_ = 24;
     int line_extra_ = 0;
+    int split_ = -1;      // -1 no such row, 0 off, 1 on
 
     int down_row_ = -2;   // -2 none, -1 close, >=0 stepper row
     int down_delta_ = 0;

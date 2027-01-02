@@ -12,21 +12,22 @@ namespace {
 using namespace core::i18n;
 
 constexpr int kPanelW = 400;
-constexpr int kPanelH = 320;
+constexpr int kPanelH = 320;   // with three rows
 constexpr int kPad    = 24;
 constexpr int kRowTop = 64;
 constexpr int kRowH   = 58;
 constexpr int kBtnW   = 44;
 constexpr int kBtnH   = 40;
 constexpr int kValGap = 72;
-constexpr int kRows   = 3;
+constexpr int kRowSplit = 3;     // a switch, not a stepper
 
 const char* rowLabel(int r)
 {
     switch (r) {
         case 0:  return tr(READ_FONT_SIZE);
         case 1:  return tr(READ_MARGIN);
-        default: return tr(READ_LINE_GAP);
+        case 2:  return tr(READ_LINE_GAP);
+        default: return tr(READ_SPLIT);
     }
 }
 
@@ -41,7 +42,8 @@ void box(core::Framebuffer& fb, core::Rect r, int t)
 }  // namespace
 
 void ReaderSettingsPopup::configure(std::vector<int> sizes, int font_px,
-                                    int margin_px, int line_extra)
+                                    int margin_px, int line_extra,
+                                    int split_lines)
 {
     sizes_ = std::move(sizes);
     std::sort(sizes_.begin(), sizes_.end());
@@ -60,6 +62,7 @@ void ReaderSettingsPopup::configure(std::vector<int> sizes, int font_px,
     }
     margin_ = std::clamp(margin_px, 8, 64);
     line_extra_ = std::clamp(line_extra, 0, 16);
+    split_ = split_lines;
 }
 
 int ReaderSettingsPopup::fontPx() const
@@ -70,18 +73,22 @@ int ReaderSettingsPopup::fontPx() const
 
 core::Rect ReaderSettingsPopup::panel() const
 {
-    return {(core::screenW() - kPanelW) / 2,
-            (core::screenH() - kPanelH) / 2, kPanelW, kPanelH};
+    const int h = kPanelH + (rows() - 3) * kRowH;
+    return {(core::screenW() - kPanelW) / 2, (core::screenH() - h) / 2, kPanelW, h};
 }
 
 void ReaderSettingsPopup::buildHits(std::vector<Hit>& out) const
 {
     const core::Rect p = panel();
-    for (int i = 0; i < kRows; ++i) {
+    for (int i = 0; i < rows(); ++i) {
         const int ry = p.y + kRowTop + i * kRowH;
         const int by = ry + (kRowH - kBtnH) / 2;
         const int plusX = p.right() - kPad - kBtnW;
         const int minusX = plusX - kBtnW - kValGap;
+        if (i == kRowSplit) {
+            out.push_back({{minusX, by, plusX + kBtnW - minusX, kBtnH}, i, +1});
+            continue;
+        }
         out.push_back({{minusX, by, kBtnW, kBtnH}, i, -1});
         out.push_back({{plusX, by, kBtnW, kBtnH}, i, +1});
     }
@@ -106,6 +113,9 @@ void ReaderSettingsPopup::bump(int row, int delta)
         const int nv = std::clamp(line_extra_ + delta * 2, 0, 16);
         changed = (nv != line_extra_);
         line_extra_ = nv;
+    } else if (row == kRowSplit) {
+        split_ = split_ > 0 ? 0 : 1;
+        changed = true;
     }
     if (changed) {
         // Repaint only this row's value cell — a full-panel partial per tap is
@@ -114,6 +124,7 @@ void ReaderSettingsPopup::bump(int row, int delta)
             const core::Rect p = panel();
             const int ry = p.y + kRowTop + row * kRowH;
             const int vx = p.right() - kPad - kBtnW - kValGap;
+            // Inside the switch's frame, or between the stepper's buttons.
             screen_->invalidateRect({vx, ry, kValGap, kRowH});
         } else {
             invalidate();
@@ -143,9 +154,18 @@ void ReaderSettingsPopup::draw(core::Framebuffer& fb)
     std::vector<Hit> hits;
     buildHits(hits);
 
-    for (int i = 0; i < kRows; ++i) {
+    for (int i = 0; i < rows(); ++i) {
         const int ry = p.y + kRowTop + i * kRowH;
         font_->draw(fb, p.x + kPad, ry + (kRowH + asc) / 2 - 2, rowLabel(i), core::kBlack);
+
+        if (i == kRowSplit) {
+            const core::Rect r = hits[i * 2].r;
+            const char* on = tr(split_ > 0 ? SET_ON : SET_OFF);
+            box(fb, r, 1);
+            font_->draw(fb, r.x + (r.w - font_->measure(on)) / 2, r.y + (r.h + asc) / 2 - 2,
+                        on, core::kBlack);
+            continue;
+        }
 
         char val[16];
         if (i == 0) {
