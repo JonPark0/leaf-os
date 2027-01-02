@@ -71,7 +71,7 @@ TEST(manifest_uses)
     EXPECT_TRUE(!usesPart(m, "buzzer"));
     EXPECT_TRUE(parseManifest("name = x\n").uses.empty());
 
-    for (const char* u : {"led", "buzzer", "imu", "mic"}) EXPECT_TRUE(knownUse(u));
+    for (const char* u : {"led", "buzzer", "imu", "mic", "alarm"}) EXPECT_TRUE(knownUse(u));
     EXPECT_TRUE(!knownUse("nfc"));
     EXPECT_TRUE(!knownUse("LED"));
 

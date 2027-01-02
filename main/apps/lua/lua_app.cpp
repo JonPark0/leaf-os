@@ -10,6 +10,7 @@
 
 #include "lua.hpp"
 
+#include "app_alarm/alarm_service.h"
 #include "display_manager.h"
 #include "hal_buzzer.h"
 #include "hal_led.h"
@@ -19,12 +20,14 @@
 #include "font.h"
 #include "i18n.h"
 #include "iconset.h"
+#include "kernel.h"
 #include "lua_bindings.h"
 #include "metrics.h"
 
 namespace apps {
 namespace {
 constexpr char TAG[] = "lua_app";
+constexpr long kMaxSheet = 256 * 1024;             // icon.m5i, as the catalog's file limit
 constexpr int64_t kCallbackBudgetUs = 9'000'000;   // per-callback watchdog
 }  // namespace
 
@@ -91,6 +94,7 @@ void LuaApp::fail(const std::string& where)
     error_ = where + ": " + (msg ? msg : "?");
     ESP_LOGE(TAG, "%s", error_.c_str());
     if (L_) lua_pop(L_, 1);
+    setFullscreen(false);   // the message, and a way out
 }
 
 // pcall a global function `name` with `nargs` already on the stack (pushed by
@@ -246,7 +250,7 @@ void LuaApp::onCreate(const AppContext& ctx)
         std::fseek(f, 0, SEEK_END);
         long n = std::ftell(f);
         std::fseek(f, 0, SEEK_SET);
-        if (n > 0 && n < 64 * 1024) {
+        if (n > 0 && n <= kMaxSheet) {
             icon_blob_.resize(static_cast<size_t>(n));
             if (std::fread(icon_blob_.data(), 1, icon_blob_.size(), f) == icon_blob_.size())
                 app_icons_.load(icon_blob_.data(), icon_blob_.size());
@@ -420,8 +424,35 @@ LuaApp::Access LuaApp::micLevel(int& out)
     return Access::Ok;
 }
 
+LuaApp::Access LuaApp::alarmGet(core::Alarm& out)
+{
+    if (!appstore::usesPart(manifest_, "alarm")) return Access::NoPermission;
+    out = alarm::get();
+    return Access::Ok;
+}
+
+LuaApp::Access LuaApp::alarmSet(const core::Alarm& a)
+{
+    if (!appstore::usesPart(manifest_, "alarm")) return Access::NoPermission;
+    if (!front_) return Access::Unavailable;
+    alarm::set(a);
+    return Access::Ok;
+}
+
+bool LuaApp::setFullscreen(bool on)
+{
+    if (on && !front_) return false;
+    if (on == full_) return true;
+    full_ = on;
+    core::Kernel::instance().statusBar().setVisible(!on);
+    back_.setVisible(!on);
+    screen_.invalidateAll();
+    return true;
+}
+
 void LuaApp::releaseDevices()
 {
+    setFullscreen(false);
     if (led_on_)  { hal::led::off(); led_on_ = false; }
     if (tone_on_) { hal::buzzer::stop(); tone_on_ = false; }
     if (mic_on_)  { hal::mic::stop(); mic_on_ = false; }

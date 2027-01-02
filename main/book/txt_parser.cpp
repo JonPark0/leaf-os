@@ -78,7 +78,7 @@ bool isRuleLine(const std::string& line)
 
 }  // namespace
 
-std::unique_ptr<Book> parseTxt(const uint8_t* data, size_t len, std::string title)
+std::unique_ptr<Book> parseTxt(const uint8_t* data, size_t len, std::string title, TxtBreaks breaks)
 {
     auto bk = std::make_unique<MemoryBook>(std::move(title));
 
@@ -96,8 +96,7 @@ std::unique_ptr<Book> parseTxt(const uint8_t* data, size_t len, std::string titl
 
     // Accumulate lines into paragraphs; a blank line flushes.
     std::string para;
-    auto flushPara = [&]() {
-        rtrim(para);
+    auto addPara = [&]() {
         if (!para.empty()) {
             TextRun r;
             r.text = para;
@@ -105,6 +104,10 @@ std::unique_ptr<Book> parseTxt(const uint8_t* data, size_t len, std::string titl
             bk->addRun(std::move(r));
         }
         para.clear();
+    };
+    auto flushPara = [&]() {
+        rtrim(para);
+        addPara();
     };
 
     for (std::string& ln : lines) {
@@ -122,6 +125,7 @@ std::unique_ptr<Book> parseTxt(const uint8_t* data, size_t len, std::string titl
         if (!para.empty()) {
             rtrim(para);
             para.push_back(' ');
+            if (breaks == TxtBreaks::EveryLine) addPara();
         }
         // trim leading whitespace of a continuation line
         size_t s = ln.find_first_not_of(" \t");

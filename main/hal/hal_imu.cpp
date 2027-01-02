@@ -39,7 +39,7 @@ constexpr int     kChunk         = 64;     // bytes of the config per I2C write 
 
 esp_err_t s_result = ESP_ERR_INVALID_STATE;   // until init() has run
 uint8_t s_power = 0;            // PWR_CTRL as it is now; 0: suspended
-bool s_used[2] = {};            // by User
+bool s_used[3] = {};            // by User
 
 esp_err_t wr(uint8_t reg, uint8_t v) { return hal::i2c::writeReg8(kAddr, reg, v, kFreq); }
 
@@ -78,7 +78,8 @@ void suspend()
 void applyPower()
 {
     const uint8_t want = s_used[static_cast<int>(User::App)]  ? PWR_CTRL_ALL
-                       : s_used[static_cast<int>(User::Auto)] ? PWR_CTRL_ACC : 0;
+                       : s_used[static_cast<int>(User::Auto)] || s_used[static_cast<int>(User::Alarm)]
+                             ? PWR_CTRL_ACC : 0;
     if (want == s_power) return;
     if (want == 0) { suspend(); return; }
     if (s_power == 0) {
@@ -139,10 +140,10 @@ bool ready() { return s_result == ESP_OK; }
 
 bool read(Sample& out) { return readAs(User::App, out); }
 
-bool readAccel(float& ax, float& ay, float& az)
+bool readAccel(float& ax, float& ay, float& az, User who)
 {
     Sample s;
-    if (!readAs(User::Auto, s)) return false;
+    if (!readAs(who, s)) return false;
     ax = s.ax;
     ay = s.ay;
     az = s.az;

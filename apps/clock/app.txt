@@ -1,10 +1,11 @@
 name       = 시계
 name_en    = Clock
-summary    = 큰 숫자 시계와 날짜·요일 (탭하여 12/24시간 전환)
-summary_en = Large clock with the date and weekday (tap for 12/24 h)
+summary    = 전체 화면 시계와 알람, 세 가지 숫자 글꼴
+summary_en = Full-screen clock with an alarm and three digit faces
 author     = JonPark0
-version    = 1.1.0
-api        = 1
+version    = 2.0.0
+api        = 3
+uses       = alarm
 rotate     = yes
 icon       = clock
 entry      = main.lua

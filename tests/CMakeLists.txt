@@ -6,7 +6,7 @@
 # Needs any host C++17 compiler (g++, clang, or MSVC). The ESP-IDF cross
 # toolchain cannot build these.
 cmake_minimum_required(VERSION 3.16)
-project(m5papermono_lite_tests CXX)
+project(m5papermono_lite_tests C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -178,3 +178,29 @@ else()
 endif()
 
 add_test(NAME paginator COMMAND test_paginator)
+
+# apps/: the calculator, in the firmware's Lua.
+set(LUA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../components/lua/src)
+file(GLOB LUA_SRC ${LUA_DIR}/*.c)
+add_executable(test_calculator
+    test_main.cpp
+    test_calculator.cpp
+    ${LUA_SRC})
+target_include_directories(test_calculator PRIVATE ${LUA_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(test_calculator PRIVATE
+    CALCULATOR="${CMAKE_CURRENT_SOURCE_DIR}/../apps/calculator/main.lua")
+add_test(NAME calculator COMMAND test_calculator)
+
+# core/alarm.h: when the alarm rings, snoozes and stops (header-only).
+add_executable(test_alarm
+    test_main.cpp
+    test_alarm.cpp)
+target_include_directories(test_alarm PRIVATE ${CORE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(MSVC)
+    target_compile_options(test_alarm PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(test_alarm PRIVATE -Wall -Wextra)
+endif()
+
+add_test(NAME alarm COMMAND test_alarm)

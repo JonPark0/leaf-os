@@ -41,6 +41,7 @@ const char* useName(const std::string& u)
     if (u == "buzzer") return tr(USE_BUZZER);
     if (u == "imu")    return tr(USE_IMU);
     if (u == "mic")    return tr(USE_MIC);
+    if (u == "alarm")  return tr(USE_ALARM);
     return u.c_str();
 }
 

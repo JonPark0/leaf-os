@@ -136,7 +136,7 @@ void DisplayManager::holdFullRefresh(bool hold)
 {
     if (hold == fullHold_) return;
     fullHold_ = hold;
-    if (!hold && partialCount_ >= kPartialLimit) {
+    if (!hold && !partialOnly_ && partialCount_ >= kPartialLimit) {
         // We suppressed the DC-balance full while held; do it now.
         requestFullClear();
     }
@@ -244,11 +244,12 @@ void DisplayManager::pushFrame(const Rect& d, RefreshHint hint, bool forceFull)
     // While a hold is active the DC-balance forced full is deferred (see
     // holdFullRefresh) — but an explicit clear / a gray frame / a missing
     // baseline still must run.
-    const bool overLimit   = partialCount_ >= kPartialLimit && !fullHold_;
+    const bool counted     = !fullHold_ && !partialOnly_;
+    const bool overLimit   = partialCount_ >= kPartialLimit && counted;
     // Fold a due DC-balance clear into a screen transition: it repaints the
     // whole frame regardless, so no extra flash is spent.
     const bool foldIntoPage = hint == RefreshHint::Page &&
-                              partialCount_ >= kPartialFoldIn && !fullHold_;
+                              partialCount_ >= kPartialFoldIn && counted;
     const bool notMono     = !d.empty() && !fb_.rectIsMono(d);
     const bool doFull      = wantQuality || overLimit || foldIntoPage ||
                              notMono || !monoBaselineValid_;

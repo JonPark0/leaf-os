@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "alarm.h"
 #include "app.h"
 #include "app_common.h"
 #include "hal_http.h"
@@ -101,6 +102,11 @@ public:
     Access toneStop();
     Access imuRead(hal::imu::Sample& out);
     Access micLevel(int& out);
+    Access alarmGet(core::Alarm& out);
+    Access alarmSet(const core::Alarm& a);
+
+    // The status bar and the back button away, or back; while in front only.
+    bool setFullscreen(bool on);
     static constexpr int64_t kIdleUs = 1'000'000;
     static constexpr int kMicWarmMs = 60;
 
@@ -161,6 +167,7 @@ private:
     uint32_t prompt_serial_ = 0;            // MicPromptApp::shownCount() when it asked
 
     // What this app turned on, so the host turns off only that.
+    bool    full_ = false;                  // the status bar is hidden
     bool    led_on_ = false;
     bool    tone_on_ = false;
     bool    mic_on_ = false;

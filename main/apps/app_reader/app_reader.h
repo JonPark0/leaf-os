@@ -54,6 +54,8 @@ private:
     void drawBody(core::Framebuffer& fb, int bx, int bw);   // may return early
     void gotoPage(int p);
     void toggleBar();
+    std::unique_ptr<book::Book> parse() const;   // the file, or null
+    bool isEpub() const;
     void load();                   // parse the book, read the saved position
     void savePos(bool force);
 
@@ -104,6 +106,7 @@ private:
     int  turns_since_save_ = 0;
     bool bar_hidden_ = true;
     bool ok_ = false;
+    bool split_lines_ = false;     // as book_ was parsed (.txt)
     bool layout_dirty_ = false;   // a setting changed since the last pagination
 };
 

@@ -24,7 +24,7 @@ MAX_FILE_BYTES = 256 * 1024
 MAX_APP_BYTES = 1024 * 1024
 MAX_INDEX_BYTES = 64 * 1024
 # Device parts an app may list in `uses` (appstore::knownUse).
-KNOWN_USES = {"led", "buzzer", "imu", "mic"}
+KNOWN_USES = {"led", "buzzer", "imu", "mic", "alarm"}
 MAX_NAME_CHARS = 24
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
@@ -117,6 +117,8 @@ def build_entry(app_dir, errors):
             err(f"unknown part in uses: {u} (known: {', '.join(sorted(KNOWN_USES))})")
     if uses and api.isdigit() and int(api) < 2:
         err("uses needs api = 2 or later")
+    if "alarm" in uses and api.isdigit() and int(api) < 3:
+        err("alarm in uses needs api = 3 or later")
     if m.get("rotate", "no") not in ("yes", "no"):
         err("rotate must be yes or no")
     entry = m.get("entry") or "main.lua"

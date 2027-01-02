@@ -13,12 +13,14 @@
 
 #include <esp_log.h>
 
+#include "app_alarm/alarm_service.h"
 #include "app_common.h"
 #include "app_home/app_home.h"
 #include "app_quick/app_quick.h"
 #include "app_wifi/auto_join.h"
 #include "assets.h"
 #include "boot.h"
+#include "display_manager.h"
 #include "font.h"
 #include "font_scan.h"
 #include "i18n.h"
@@ -187,7 +189,9 @@ void leafBoot()
     if (!kernel.init(hooks)) die("kernel init failed");
     kernel.setUiFont(ui_font);
 
+    core::DisplayManager::instance().setPartialOnly(st.partialOnly());
     apps::applyOrientationSetting();
+    apps::alarm::init();
     static apps::HomeApp home;
     kernel.setRootApp(&home);
 
@@ -203,6 +207,7 @@ void leafBoot()
     // Join another saved network when the last one is out of reach.
     static apps::WifiAutoJoin auto_join;
     kernel.onTick([] {
+        apps::alarm::tick();
         const apps::App* top = core::Kernel::instance().topApp();
         auto_join.tick(top && std::strcmp(top->meta().id, "wifi") == 0);
     });

@@ -29,9 +29,10 @@ function option(name) {
 const LANG = option('--lang') || 'ko';
 const SHOTS = option('--shots');
 const FONT = option('--font');
+const ONLY = option('--only');                               // the cases (not the walks) with this in their name
 const SITE = args[0];
 if (!SITE || !['ko', 'en'].includes(LANG)) {
-  console.error('usage: orientation.cjs <site dir> [--lang ko|en] [--shots <dir>] [--font ko-gothic-<px>.m5f]');
+  console.error('usage: orientation.cjs <site dir> [--lang ko|en] [--shots <dir>] [--font ko-gothic-<px>.m5f] [--only <text>]');
   process.exit(2);
 }
 const FONT_PX = FONT ? Number(/-(\d+)\.m5f$/.exec(FONT)[1]) : 22;
@@ -313,7 +314,7 @@ const password = async d => {
 };
 // The Lua apps start on a new row of home, after the four built-in tiles.
 const appTile = (d, i) => d.tile((wide(d) ? 5 : 6) + i);
-const CLOCK = 0, WEATHER = 1, LEVEL = 2, SOUND = 3;
+const CLOCK = 0, WEATHER = 1, LEVEL = 2, SOUND = 3, CALCULATOR = 4;
 // The sound meter asks for the microphone the first time.
 const micQuestion = async d => {
   const from = await d.mark();
@@ -379,9 +380,15 @@ const SCREENS = [
   ['about', page('about', 8), true],
   ['micask', micQuestion, true],
   ['clock', d => d.opens('clock', () => appTile(d, CLOCK)), true],
+  ['clock_settings', async d => {
+    await d.opens('clock', () => appTile(d, CLOCK));
+    await d.tap(d.w - 60, STATUS_H + 29);
+    await pause(900);
+  }, true],
   ['weather', weather, true],
   ['level', d => d.opens('level', () => appTile(d, LEVEL)), true],
   ['sound', sound, true],
+  ['calculator', d => d.opens('calculator', () => appTile(d, CALCULATOR)), true],
 ];
 
 // --- the run -------------------------------------------------------------------
@@ -530,6 +537,195 @@ async function longParagraphCase(browser, url, orient) {
   await d.context.close();
 }
 
+// "Split at lines" in a .txt book's settings: the page changes, the place and the
+// setting stay. An .epub book has no such row (panelCase, reader_settings).
+async function splitCase(browser, url, orient) {
+  const d = await Device.open(browser, url, { orient });
+  const text = Array.from({ length: 900 }, (_, i) => `Line ${i} of the book.`).join('\n');
+  await d.page.evaluate(t => {
+    window.leafModule.FS.writeFile('/sd/Books/lines.txt', t);
+    window.leafModule.FS.writeFile('/sd/Books/.lines.txt.pos', '9000');
+  }, text);
+  const where = async mark => (await d.waitLog(/page (\d+)\/(\d+), text (\d+)\.\.(\d+)/, mark)).slice(1).map(Number);
+  let mark = await d.mark();
+  await openBook(d, 'lines.txt');
+  const joined = await where(mark);
+  await d.tap(d.w / 2, d.h / 2);
+  await pause(300);
+  const before = await d.body();
+  const toggle = async () => {
+    await d.tap(d.w - 60, STATUS_H + 29);
+    await pause(400);
+    const h = 320 + 58, top = (d.h - h) / 2, right = (d.w + 400) / 2;
+    await d.tap(right - 24 - 80, top + 64 + 3 * 58 + 29);
+    await pause(400);
+    if (SHOTS) await d.shot(path.join(SHOTS, `split-panel-${orient}-${LANG}.png`));
+    const m = await d.mark();
+    await d.tap(d.w / 2, top + h - 34);
+    return where(m);
+  };
+  const split = await toggle();
+  await pause(500);
+  if (SHOTS) await d.shot(path.join(SHOTS, `split-${orient}-${LANG}.png`));
+  if (split[1] < joined[1] * 1.5) throw new Error(`${split[1]} pages split, ${joined[1]} joined`);
+  if (!(split[2] <= 9000 && 9000 < split[3])) throw new Error(`the place 9000 is not on the page, ${split[2]}..${split[3]}`);
+  const back = await toggle();
+  if (back.join() !== joined.join()) throw new Error(`back to ${back}, not ${joined}`);
+  await pause(500);
+  if (await d.body() !== before) throw new Error('the page looks different after switching back');
+  await d.context.close();
+}
+
+// The clock: the full screen, its settings, and the alarm in each of its ways
+// out. The time moves with Date.now(), which the firmware's clock reads.
+async function clockCase(browser, url, orient) {
+  const d = await Device.open(browser, url, { orient });
+  await d.page.evaluate(() => {
+    const real = Date.now.bind(Date);
+    window.shift = 0;
+    Date.now = () => real() + window.shift;
+    // Move to h:m:s today.
+    window.goTo = (h, m, s) => {
+      const t = new Date(Date.now());
+      const to = new Date(t);
+      to.setHours(h, m, s, 0);
+      window.shift += to - t;
+    };
+  });
+  const goTo = (...t) => d.page.evaluate(a => window.goTo(...a), t);
+  const face = z => d.page.evaluate(v => window.leafModule._leaf_imu_set(0, 0, v, 0, 0, 0), z * 9.8);
+  const snap = async name => { if (SHOTS) await d.shot(path.join(SHOTS, `clock-${name}-${orient}-${LANG}.png`)); };
+  // The settings' buttons at the 22 px font (apps/clock, draw_settings).
+  const corner = async () => { await d.tap(d.w - 60, STATUS_H + 29); await pause(900); };
+  const colw = wide(d) ? (d.w - 48) / 2 : d.w - 32, rowh = wide(d) ? 52 : 56, step = 28 + 4 + rowh + (wide(d) ? 10 : 16);
+  const choice = (row, i, n) => {
+    const right = wide(d) && row === 2;
+    const y = 100 + (right ? 0 : row) * step + 32 + rowh / 2;
+    return d.tap((right ? 32 + colw : 16) + colw * (2 * i + 1) / (2 * n), y);
+  };
+
+  await goTo(6, 30, 0);
+  await d.opens('clock', () => appTile(d, CLOCK));
+  await pause(1200);
+  const bar = () => d.ink(200, 4, 60, 20);
+  if (await bar() < 0.5) throw new Error('no status bar to begin with');
+  const middle = [d.w / 2, d.h / 2];
+  await d.tap(...middle);
+  await pause(900);
+  if (await bar() > 0.5) throw new Error('the status bar shows in full screen');
+  await snap('full');
+  await corner();                                            // no Settings there: a tap comes back
+  if (await bar() < 0.5) throw new Error('a tap does not bring the bar back');
+
+  await corner();
+  await choice(0, 1, 2);
+  await choice(1, 1, 3);
+  await choice(2, 1, 2);
+  await d.waitLog(/\(alarm\) on 07:00 days 00/);
+  await pause(900);
+  await snap('settings');
+  await corner();
+  await snap('sans');
+  await corner();
+  await choice(1, 2, 3);
+  await choice(0, 0, 2);
+  await pause(300);
+  await corner();
+  await snap('serif');
+  await d.tap(...middle);                                    // ring over the full screen
+  await pause(600);
+
+  let from = await d.mark();
+  await goTo(6, 59, 57);
+  await d.waitLog(/push 'alarm'/, from, 8000);
+  await d.sync();
+  await pause(1500);
+  if (await bar() < 0.5) throw new Error('the alarm page has no status bar');
+  await snap('ringing');
+  const dismiss = () => d.tap(d.w / 2, d.h - 116);
+
+  from = await d.mark();
+  await face(-1);
+  await d.waitLog(/\(alarm\) snoozed/, from);
+  await pause(900);
+  await snap('snoozed');
+  await face(1);
+  from = await d.mark();
+  await goTo(7, 5, 3);
+  await d.waitLog(/\(alarm\) ringing/, from);
+  await pause(300);
+  await d.back();                                            // leaving the page snoozes too
+  await d.waitLog(/\(alarm\) snoozed/, from);
+  await pause(900);
+  if (await bar() > 0.5) throw new Error('the clock did not go back to full screen');
+  await d.home();
+
+  await d.opens('files', () => d.tile(FILES));               // and it rings over any app
+  from = await d.mark();
+  await goTo(7, 11, 0);
+  await d.waitLog(/push 'alarm'/, from);
+  await pause(2500);
+  await dismiss();
+  await d.waitLog(/\(alarm\) stopped[^]*pop -> 'files'/, from);
+  const kept = await d.page.evaluate(() => localStorage.getItem('leafos.nvs.settings.alarm'));
+  if (kept !== `i:${7 << 8}`) throw new Error(`an alarm for once is still on: ${kept}`);
+  await d.context.close();
+}
+
+// A run of key taps never brings the periodic full refresh, unless the setting
+// for it is off.
+async function partialCase(browser, url) {
+  const d = await Device.open(browser, url, { orient: 0 });
+  const run = async () => {
+    await d.opens('calculator', () => appTile(d, CALCULATOR));
+    const from = await d.mark();
+    for (let i = 0; i < 16; ++i) {
+      await d.tap(70, i % 2 ? 350 : 530);                      // a digit, then C
+      await d.waitLog(new RegExp(`(flush [^]*){${i + 1}}`), from);
+    }
+    await d.home();
+    return ((await d.log()).slice(from).match(/flush full/g) || []).length;
+  };
+  let n = await run();
+  if (n) throw new Error(`${n} full refreshes`);
+  await page('display', 0)(d);
+  await d.tap(440, BODY_TOP + 7 * 70 + 30);
+  await pause(300);
+  if (await d.page.evaluate(() => localStorage.getItem('leafos.nvs.settings.ponly')) !== 'i:0') throw new Error('the setting is not stored');
+  await d.home();
+  n = await run();
+  if (!n) throw new Error('no full refresh with the setting off');
+  await d.context.close();
+}
+
+// 12 x 3 =, by the keys as they are drawn (apps/calculator, pad()); the rest of
+// its arithmetic is in tests/test_calculator.cpp.
+async function calculatorCase(browser, url, orient) {
+  const d = await Device.open(browser, url, { orient });
+  await d.opens('calculator', () => appTile(d, CALCULATOR));
+  const [x0, y0] = wide(d) ? [360, 52] : [16, 312];
+  const w = d.w - x0 - 16, h = d.h - y0 - 44;
+  const keys = 'Cb%/789*456-123+<0.=';
+  const type = async ks => {
+    for (const k of ks) {
+      const i = keys.indexOf(k);
+      await d.tap(x0 + w * (2 * (i % 4) + 1) / 8, y0 + h * (2 * Math.floor(i / 4) + 1) / 10);
+      await pause(120);
+    }
+    await pause(1200);
+  };
+  const start = await d.body();
+  await type('12*3=');
+  if (SHOTS) await d.shot(path.join(SHOTS, `calc-${orient}-${LANG}.png`));
+  const result = await d.body();
+  if (result === start) throw new Error('the keys did nothing');
+  await type('C6*6=');
+  if (await d.body() === result) throw new Error('the calculation is not shown');
+  await type('C');
+  if (await d.body() !== start) throw new Error('C does not clear');
+  await d.context.close();
+}
+
 // The ring after the weather app's big number is open.
 async function degreeCase(browser, url) {
   const d = await Device.open(browser, url, { orient: 0 });
@@ -620,7 +816,8 @@ async function autoCase(browser, url) {
 // refresh each way.
 async function oldAppCase(browser, url, orient) {
   const d = await Device.open(browser, url, { orient });
-  const main = await d.page.evaluate(() => window.leafModule.FS.readFile('/sd/apps/clock/main.lua', { encoding: 'utf8' }));
+  // (Not the clock: it repaints when the minute changes.)
+  const main = await d.page.evaluate(() => window.leafModule.FS.readFile('/sd/apps/calculator/main.lua', { encoding: 'utf8' }));
   await d.install('old', { 'app.txt': 'name = Old\nversion = 1.0.0\napi = 1\norder = 1\n', 'main.lua': main });
   const before = await d.body();
   const turn = async (act, want) => {
@@ -774,11 +971,9 @@ async function main() {
   const server = await serve(SITE);
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
-  const one = async (name, fn) => { try { await fn(); report(name); } catch (e) { report(name, e); } };
+  const one = async (name, fn) => { if (ONLY && !name.includes(ONLY)) return; try { await fn(); report(name); } catch (e) { report(name, e); } };
   const jobs = [
-    () => walk(browser, url, { setting: 0, drawn: 0 }),
-    () => walk(browser, url, { setting: 1, drawn: 1 }),
-    () => walk(browser, url, { setting: 2, drawn: 2 }),
+    ...(ONLY ? [] : [0, 1, 2].map(o => () => walk(browser, url, { setting: o, drawn: o }))),
     () => one('turning in quick settings', () => turnCase(browser, url)),
     // (Its tap is placed for the built-in font's row height.)
     FONT ? null : () => one('a quick second tap', () => quickTapCase(browser, url)),
@@ -793,6 +988,13 @@ async function main() {
     () => one('a list keeps its page', () => pageCase(browser, url)),
     () => one('a long paragraph in portrait', () => longParagraphCase(browser, url, 0)),
     () => one('a long paragraph in landscape', () => longParagraphCase(browser, url, 1)),
+    FONT ? null : () => one('the clock in portrait', () => clockCase(browser, url, 0)),
+    FONT ? null : () => one('the clock in landscape', () => clockCase(browser, url, 1)),
+    () => one('partial refreshes only', () => partialCase(browser, url)),
+    () => one('the calculator in portrait', () => calculatorCase(browser, url, 0)),
+    () => one('the calculator in landscape', () => calculatorCase(browser, url, 1)),
+    () => one('lines as paragraphs in portrait', () => splitCase(browser, url, 0)),
+    () => one('lines as paragraphs in landscape', () => splitCase(browser, url, 1)),
     FONT ? null : () => one('the degree ring is open', () => degreeCase(browser, url)),
     () => one('the enter key is translated', () => enterKeyCase(browser, url)),
     () => one('Auto follows the device', () => autoCase(browser, url)),

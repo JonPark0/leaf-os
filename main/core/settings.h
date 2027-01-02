@@ -33,6 +33,18 @@ public:
     int  readLineExtra() const { return read_line_extra_; }
     void setReadLineExtra(int px);
 
+    // A .txt file's lines are paragraphs of their own (off: blank lines part them).
+    bool readSplitLines() const { return read_split_; }
+    void setReadSplitLines(bool v);
+
+    // No periodic full refresh (DisplayManager::setPartialOnly).
+    bool partialOnly() const { return partial_only_; }
+    void setPartialOnly(bool v);
+
+    // The alarm, as core::packAlarm makes it (core/alarm.h).
+    int32_t alarm() const { return alarm_; }
+    void setAlarm(int32_t packed);
+
     // System (UI) font, resolved from /sd/fonts at boot. Size 0 or a family "" =
     // "script default" (the embedded NanumGothic 22 px when no SD font matches).
     int  uiFontSize() const { return ui_font_size_; }
@@ -108,6 +120,9 @@ private:
     int  read_font_size_  = 22;
     int  read_margin_     = 24;
     int  read_line_extra_ = 0;
+    bool read_split_      = false;
+    bool partial_only_    = true;
+    int32_t alarm_        = 7 << 8;   // off, 07:00, once
     int  ui_font_size_    = 22;
     int  ui_row_pad_      = -1;   // -1 = unset (derive from language)
     int  language_        = 0;

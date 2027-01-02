@@ -51,7 +51,7 @@ order      = 20
 | `version` | | `MAJOR.MINOR.PATCH`; raise it whenever a file changes |
 | `api` | 1 | lowest Lua API level the app needs (see below) |
 | `net` | none | hosts `http.get` may reach, comma separated |
-| `uses` | none | device parts the app may use: `led`, `buzzer`, `imu`, `mic` (API level 2) |
+| `uses` | none | device parts the app may use: `led`, `buzzer`, `imu`, `mic` (API level 2), `alarm` (level 3) |
 | `rotate` | `no` | `yes`: the app also works in landscape (see below) |
 | `icon` | `note` | a name in `icon.m5i`, or a built-in UI icon name |
 | `entry` | `main.lua` | the script to run |
@@ -59,8 +59,9 @@ order      = 20
 
 Lines starting with `#` are comments. A value runs to the end of the line.
 
-**API level.** This firmware runs Lua API level **2**: the bindings below.
-Level 2 added `led`, `buzzer`, `imu`, `mic`, `sys.ms()` and the `uses` key. The
+**API level.** This firmware runs Lua API level **3**: the bindings below.
+Level 2 added `led`, `buzzer`, `imu`, `mic`, `sys.ms()` and the `uses` key;
+level 3 `alarm`, `sys.fullscreen()` and an `icon.m5i` of up to 256 KB. The
 level goes up when a binding is added, and existing bindings keep their
 behaviour within a level. An app whose `api` is higher opens to a "needs a
 firmware update" message instead of running. 설정 → 정보 shows the level. An app
@@ -80,7 +81,7 @@ match, no wildcards); any other URL returns `nil, "permission"`. Without `net`
 the app has no network access. The catalog shows these hosts before install,
 and marks hosts an update adds.
 
-**Device permission.** `led`, `buzzer`, `imu` and `mic` work only for the parts
+**Device permission.** `led`, `buzzer`, `imu`, `mic` and `alarm` work only for the parts
 listed in `uses`; the others return `nil, "permission"`. The catalog lists them
 under 기기 사용 before install, marking any an update adds. The microphone also
 asks the user, once per app: the first `mic.level()` opens a page with the
@@ -108,7 +109,7 @@ going).
 
 Return a truthy value from any of them to ask the host to repaint. Coordinates
 are those of the screen: 480 × 800, or 800 × 480 in landscape. A back button sits at the top-left (~`0..112, 42..92`) —
-leave that corner clear.
+leave that corner clear, except in full screen (`sys.fullscreen`).
 
 The status bar strip at the top never reaches the app, and the bottom 40 px are
 shared with the system's swipe up (go home): a touch that starts there arrives
@@ -133,6 +134,10 @@ in order. A swipe of 60 px up from that band closes the app instead. With
 - `sys.ms() -> milliseconds since boot` (level 2): pace readings and repaints
   with it; a tick is about 16 ms but not a fixed time
 - `sys.battery() -> 0..100`, `sys.wifi() -> bool`
+- `sys.fullscreen(on) -> bool` (level 3): the status bar and the back button away,
+  or back, while the app is on screen. They come back when it leaves, so ask
+  again in `on_show`. Touches at the top then reach the app. Keep a way out on
+  a tap: the swipe up can be turned off in the settings.
 - `sys.lang() -> "ko" | "en"`, `sys.log(...)`  (also `print`)
 
 ### store — per-app `.state.txt`
@@ -191,6 +196,15 @@ until the app is opened again), `"asking"` (the prompt is opening),
   second to keep it running; a slower reader pays that start (about 0.1 s)
   each time.
 
+### alarm (level 3, needs `alarm` in `uses`)
+The device has one alarm. The firmware keeps it and rings it over any app while
+the device is on, with its own page to snooze and dismiss it.
+
+- `alarm.get() -> on, hour, minute, days`
+- `alarm.set(on, hour, minute [, days = 0]) -> true`  `days` is a sum of 1
+  Sunday, 2 Monday, 4 Tuesday .. 64 Saturday; 0 rings once and turns itself off,
+  so read it again in `on_show`.
+
 Read sensors from `on_tick` at a few hertz and return `true` only when what
 you show changed: each repaint is a panel refresh (about 0.7 s).
 
@@ -231,6 +245,22 @@ the microphone is waiting for the user or was denied.
 
 Both pace their readings with `sys.ms()` and repaint only on a change. Their
 icon sheets come from `tools/icongen/sample_app_icons.sh`.
+
+## Sample: clock (API level 3)
+
+`apps/clock/` (시계; `uses = alarm`): a tap on the face is the full screen and
+back, and a settings page of its own has 12 or 24 h, the digits' face and the
+alarm. Two of the faces are icons cut from variable fonts with `tools/icongen/glyphs.py
+--face`. A sheet of 64 KB or more is not read for the home tile, which then
+shows the built-in icon of the name in `icon`.
+
+## Sample: calculator
+
+`apps/calculator/` (계산기): arithmetic with precedence, brackets and percent
+(200 + 10 % is 220). `g.text` has only the system font, so its larger digits are
+icons: `tools/icongen/glyphs.py` adds characters of a TrueType font to an
+`icon.m5i` and prints their widths for the script. `tests/test_calculator.cpp`
+runs the app in the firmware's Lua with a stand-in screen.
 
 ## Publishing to the catalog
 

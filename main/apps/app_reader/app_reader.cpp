@@ -55,6 +55,7 @@ void ReaderApp::onCreate(const AppContext& ctx)
     core::Settings& s = core::Settings::instance();
     margin_     = s.readMarginPx();
     line_extra_ = s.readLineExtra();
+    split_lines_ = s.readSplitLines();
 
     scanFontSizes();
     if (!loadFontPx(s.readFontSize())) {
@@ -172,15 +173,20 @@ bool ReaderApp::loadFontPx(int px)
     return true;
 }
 
-void ReaderApp::load()
+bool ReaderApp::isEpub() const
 {
-    ok_ = false;
+    const char* dot = std::strrchr(path_.c_str(), '.');
+    return dot && !strcasecmp(dot, ".epub");
+}
+
+std::unique_ptr<book::Book> ReaderApp::parse() const
+{
     FILE* f = std::fopen(path_.c_str(), "rb");
-    if (!f) { ESP_LOGE(TAG, "open failed: %s", path_.c_str()); return; }
+    if (!f) { ESP_LOGE(TAG, "open failed: %s", path_.c_str()); return nullptr; }
     std::fseek(f, 0, SEEK_END);
     long sz = std::ftell(f);
     std::fseek(f, 0, SEEK_SET);
-    if (sz <= 0 || sz > 12 * 1024 * 1024) { std::fclose(f); ESP_LOGE(TAG, "bad size %ld", sz); return; }
+    if (sz <= 0 || sz > 12 * 1024 * 1024) { std::fclose(f); ESP_LOGE(TAG, "bad size %ld", sz); return nullptr; }
     std::string buf(static_cast<size_t>(sz), '\0');
     const size_t got = std::fread(buf.data(), 1, buf.size(), f);
     std::fclose(f);
@@ -188,14 +194,22 @@ void ReaderApp::load()
 
     const char* base = std::strrchr(path_.c_str(), '/');
     const std::string name = base ? std::string(base + 1) : path_;
-    const char* dot = std::strrchr(name.c_str(), '.');
-    const bool is_epub = dot && !strcasecmp(dot, ".epub");
 
     book::setImagePlaceholder(tr(READER_IMG));   // localised <img> placeholder
-    book_ = is_epub
-        ? book::parseEpub(reinterpret_cast<const uint8_t*>(buf.data()), buf.size())
-        : book::parseTxt(buf, name);
-    if (!book_) { ESP_LOGE(TAG, "parse failed (%s)", is_epub ? "epub" : "txt"); return; }
+    const auto* data = reinterpret_cast<const uint8_t*>(buf.data());
+    std::unique_ptr<book::Book> bk = isEpub()
+        ? book::parseEpub(data, buf.size())
+        : book::parseTxt(data, buf.size(), name,
+                         split_lines_ ? book::TxtBreaks::EveryLine : book::TxtBreaks::BlankLine);
+    if (!bk) ESP_LOGE(TAG, "parse failed (%s)", isEpub() ? "epub" : "txt");
+    return bk;
+}
+
+void ReaderApp::load()
+{
+    ok_ = false;
+    book_ = parse();
+    if (!book_) return;
 
     if (!font_ || !font_->valid()) { ESP_LOGE(TAG, "no usable font"); return; }
 
@@ -249,6 +263,14 @@ void ReaderApp::repaginate()
     layout_dirty_ = false;
     if (!ok_ || !book_ || !font_ || !font_->valid()) return;
 
+    const bool split = core::Settings::instance().readSplitLines();
+    if (split != split_lines_ && !isEpub()) {
+        split_lines_ = split;
+        // The same offsets, so anchor_ stays right. Without the file (the card
+        // is out), the book stays as it was.
+        if (auto bk = parse()) book_ = std::move(bk);
+    }
+
     const int64_t t0 = hal::sys::nowUs();
     pag_.paginate(*book_, *font_, pageMetrics());
     paginate_ms_ = static_cast<int>((hal::sys::nowUs() - t0) / 1000);
@@ -266,7 +288,8 @@ void ReaderApp::openSettings()
     std::vector<int> sizes;
     sizes.reserve(sd_fonts_.size());
     for (const auto& e : sd_fonts_) sizes.push_back(e.first);
-    popup_.configure(std::move(sizes), font_px_, margin_, line_extra_);
+    popup_.configure(std::move(sizes), font_px_, margin_, line_extra_,
+                     isEpub() ? -1 : core::Settings::instance().readSplitLines());
     core::DisplayManager::instance().holdFullRefresh(true);
     popup_.setVisible(true);
     screen_.invalidateAll();
@@ -297,6 +320,10 @@ void ReaderApp::applySettings()
     if (font_px_ > 0) s.setReadFontSize(font_px_);
     s.setReadMarginPx(margin_);
     s.setReadLineExtra(line_extra_);
+    if (!isEpub()) {
+        s.setReadSplitLines(popup_.splitLines());
+        if (popup_.splitLines() != split_lines_) layout_dirty_ = true;
+    }
 }
 
 void ReaderApp::drawPage(core::Framebuffer& fb)

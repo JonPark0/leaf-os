@@ -40,6 +40,7 @@ idf_component_register(
         "apps/app_store"
         "apps/app_update"
         "apps/app_quick"
+        "apps/app_alarm"
         "appstore"
         "ota"
     INCLUDE_DIRS
