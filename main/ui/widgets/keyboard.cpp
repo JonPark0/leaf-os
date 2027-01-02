@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "i18n.h"
+
 namespace ui {
 namespace {
 
@@ -78,7 +80,7 @@ int Keyboard::layout(core::Rect* rects, const Key** keys, int max) const
     x += wSpace + kGap;
     put({x, y, cell, rh}, ".", KChar);
     x += cell + kGap;
-    put({x, y, wSpecial, rh}, "\xEC\x99\x84\xEB\xA3\x8C" /* 완료 */, KEnter);
+    put({x, y, wSpecial, rh}, core::i18n::tr(core::i18n::DONE), KEnter);
 
     return n;
 }

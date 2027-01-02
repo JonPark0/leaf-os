@@ -105,11 +105,11 @@ local function draw_number(cx, y, s, dw, dh, th)
     end
   end
   -- degree ring, top-right of the last digit
-  local r = th * 2
-  g.rect(x, y, r, th, 3)
-  g.rect(x, y, th, r, 3)
-  g.rect(x + r - th, y, th, r, 3)
-  g.rect(x, y + r - th, r, th, 3)
+  local r, t = th * 2, th // 2
+  g.rect(x, y, r, t, 3)
+  g.rect(x, y, t, r, 3)
+  g.rect(x + r - t, y, t, r, 3)
+  g.rect(x, y + r - t, r, t, 3)
 end
 
 -- ---- data ------------------------------------------------------------

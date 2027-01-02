@@ -19,6 +19,7 @@ enum Lang { Ko = 0, En = 1 };
     X(SAVE,               "저장",                "Save")                         \
     X(CANCEL,             "취소",                "Cancel")                       \
     X(CLOSE,              "닫기",                "Close")                        \
+    X(DONE,               "완료",                "Done")                         \
     X(CONNECT,            "연결",                "Connect")                      \
     X(DELETE,             "삭제",                "Delete")                       \
     X(DEFAULT,            "기본",                "Default")                      \

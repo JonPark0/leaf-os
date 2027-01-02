@@ -247,6 +247,21 @@ class Device {
     }, [this.orient, FONT ? 60 : STATUS_H]);
   }
 
+  // The share of ink in a box of the upright screen, 0 to 1.
+  ink(x, y, w, h) {
+    const box = this.orient === 1 ? [480 - y - h, x, h, w] : this.orient === 2 ? [y, 800 - x - w, h, w] : [x, y, w, h];
+    return this.page.evaluate(b => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [b[2], b[3]];
+      const g = c.getContext('2d');
+      g.drawImage(document.getElementById('panel'), -b[0], -b[1]);
+      const px = g.getImageData(0, 0, b[2], b[3]).data;
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) n += px[i] < 128;
+      return n / (b[2] * b[3]);
+    }, box);
+  }
+
   // The panel as the user sees it, upright.
   async shot(file) {
     const url = await this.page.evaluate(o => {
@@ -491,6 +506,55 @@ async function passwordCase(browser, url, from) {
   if (after !== before) throw new Error('the password changed in the turn');
 }
 
+// A paragraph of thousands of lines is shown to its end.
+async function longParagraphCase(browser, url, orient) {
+  const d = await Device.open(browser, url, { orient });
+  const words = 20000, text = Array.from({ length: words }, (_, i) => `w${i}`).join(' ');
+  await d.page.evaluate(([t, pos]) => {
+    const M = window.leafModule;
+    M.FS.writeFile('/sd/Books/long.txt', t);
+    M.FS.writeFile('/sd/Books/.long.txt.pos', String(pos));
+  }, [text, text.length - 1]);
+  const mark = await d.mark();
+  await openBook(d, 'long.txt');
+  const m = await d.waitLog(/page (\d+)\/(\d+), text (\d+)\.\./, mark);
+  if (m[1] !== m[2] || text.length - m[3] > 2000)
+    throw new Error(`the last page is ${m[1]}/${m[2]} and starts at ${m[3]} of ${text.length}`);
+  await pause(500);
+  // Its first line, and the page before it: full, so the last line has ink too.
+  if (!(await d.ink(0, STATUS_H + 10, d.w, 60) > 0.005)) throw new Error('the last page is blank');
+  await d.tap(40, d.h / 2);
+  await pause(800);
+  if (!(await d.ink(0, d.h - 110, d.w, 60) > 0.005)) throw new Error('the page before it is not full');
+  if (SHOTS) await d.shot(path.join(SHOTS, `long-${orient}-${LANG}.png`));
+  await d.context.close();
+}
+
+// The ring after the weather app's big number is open.
+async function degreeCase(browser, url) {
+  const d = await Device.open(browser, url, { orient: 0 });
+  await weather(d);
+  await pause(1500);
+  if (!(await d.ink(341, 270, 32, 3) > 0.9)) throw new Error('no ring');
+  if (await d.ink(353, 282, 8, 8) > 0) throw new Error('the ring is filled');
+  await d.context.close();
+}
+
+// The keyboard's enter key is in the device's language.
+async function enterKeyCase(browser, url) {
+  const key = async lang => {
+    const d = await Device.open(browser, url, { orient: 0, lang });
+    await password(d);
+    const k = [412, 730, 60, 62];
+    const rows = [];
+    for (let x = 0; x < k[2]; x += 4) rows.push((await d.ink(k[0] + x, k[1], 4, k[3])).toFixed(3));
+    await d.context.close();
+    return rows.join();
+  };
+  const [ko, en] = await Promise.all([key('ko'), key('en')]);
+  if (ko === en) throw new Error('the same label in Korean and English');
+}
+
 // Auto: the screen follows Rotate (which also holds the device that way), stays
 // as it is when flat or shaken, and does not turn under an app that reads the
 // motion sensor.
@@ -727,6 +791,10 @@ async function main() {
     () => one('a portrait app from flipped', () => oldAppCase(browser, url, 2)),
     () => one('a Lua app keeps running through a turn', () => probeCase(browser, url)),
     () => one('a list keeps its page', () => pageCase(browser, url)),
+    () => one('a long paragraph in portrait', () => longParagraphCase(browser, url, 0)),
+    () => one('a long paragraph in landscape', () => longParagraphCase(browser, url, 1)),
+    FONT ? null : () => one('the degree ring is open', () => degreeCase(browser, url)),
+    () => one('the enter key is translated', () => enterKeyCase(browser, url)),
     () => one('Auto follows the device', () => autoCase(browser, url)),
     () => one('the setting', () => settingCase(browser, url)),
   ].filter(Boolean);

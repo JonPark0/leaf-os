@@ -338,8 +338,6 @@ void ReaderApp::drawBody(core::Framebuffer& fb, int bx, int bw)
     const int rule_h = pag_.metrics().rule_gap * 2 + 2;
     int y = kBoxY;
 
-    static gfx::Line lines[600];
-
     for (uint32_t ri = start.run; ri < book_->runCount(); ++ri) {
         const book::TextRun& r = book_->run(ri);
         if (nextp && ri > nextp->run) break;
@@ -354,15 +352,16 @@ void ReaderApp::drawBody(core::Framebuffer& fb, int bx, int bw)
             continue;
         }
 
-        const int n = gfx::wrap_text(*font_, r.text.c_str(), bw, lines, 600);
-        const int first = (ri == start.run) ? static_cast<int>(start.line) : 0;
-        for (int li = first; li < n; ++li) {
-            if (nextp && ri == nextp->run && li >= static_cast<int>(nextp->line)) {
+        const char* const text = r.text.data();
+        const uint32_t first = ri == start.run ? start.byte : 0;
+        gfx::LineWrapper lines(*font_, text + first, text + r.text.size(), bw);
+        for (gfx::Line l; lines.next(l);) {
+            if (nextp && ri == nextp->run && l.begin >= text + nextp->byte) {
                 return;  // reached the next page's start
             }
             if (y + lh > kBoxY + boxH()) return;
-            const int len = static_cast<int>(lines[li].end - lines[li].begin);
-            font_->draw(fb, bx, y + font_->ascent(), lines[li].begin, core::kBlack, len);
+            const int len = static_cast<int>(l.end - l.begin);
+            font_->draw(fb, bx, y + font_->ascent(), l.begin, core::kBlack, len);
             y += lh;
         }
     }

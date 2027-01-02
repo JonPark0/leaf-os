@@ -1,5 +1,5 @@
 /*
- * Line breaking for the reader and for multi-line labels.
+ * Line breaking for the reader.
  *
  * Latin: greedy word wrap at spaces. CJK / Hangul / Kana: break between any two
  * characters. An explicit '\n' forces a break. Long unbreakable runs are hard
@@ -19,9 +19,24 @@ struct Line {
     int width         = 0;        // pixels
 };
 
-// Fill `out` with up to `max_lines` wrapped lines covering `utf8`. Returns the
-// line count. `text` must outlive the returned Line pointers.
-int wrap_text(const Font& font, const char* utf8, int max_width, Line* out, int max_lines);
+// Yields the lines of [begin, end) one at a time, however many there are. How a
+// line breaks depends only on where it starts, so wrapping can also begin at the
+// start of any line. An empty text is one empty line. The text must outlive the
+// Line pointers.
+class LineWrapper {
+public:
+    LineWrapper(const Font& font, const char* begin, const char* end, int max_width)
+        : font_(font), p_(begin), end_(end), max_width_(max_width) {}
+
+    bool next(Line& out);   // false after the last line
+
+private:
+    const Font& font_;
+    const char* p_;         // where the next line starts
+    const char* end_;
+    int max_width_;
+    bool first_ = true;
+};
 
 // True if a line break is allowed immediately before/after this codepoint
 // (CJK/Hangul/Kana/fullwidth).
