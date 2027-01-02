@@ -313,7 +313,7 @@ const password = async d => {
 };
 // The Lua apps start on a new row of home, after the four built-in tiles.
 const appTile = (d, i) => d.tile((wide(d) ? 5 : 6) + i);
-const CLOCK = 0, WEATHER = 1, LEVEL = 2, SOUND = 3;
+const CLOCK = 0, WEATHER = 1, LEVEL = 2, SOUND = 3, CALCULATOR = 4;
 // The sound meter asks for the microphone the first time.
 const micQuestion = async d => {
   const from = await d.mark();
@@ -382,6 +382,7 @@ const SCREENS = [
   ['weather', weather, true],
   ['level', d => d.opens('level', () => appTile(d, LEVEL)), true],
   ['sound', sound, true],
+  ['calculator', d => d.opens('calculator', () => appTile(d, CALCULATOR)), true],
 ];
 
 // --- the run -------------------------------------------------------------------
@@ -566,6 +567,34 @@ async function splitCase(browser, url, orient) {
   if (back.join() !== joined.join()) throw new Error(`back to ${back}, not ${joined}`);
   await pause(500);
   if (await d.body() !== before) throw new Error('the page looks different after switching back');
+  await d.context.close();
+}
+
+// 12 x 3 =, by the keys as they are drawn (apps/calculator, pad()); the rest of
+// its arithmetic is in tests/test_calculator.cpp.
+async function calculatorCase(browser, url, orient) {
+  const d = await Device.open(browser, url, { orient });
+  await d.opens('calculator', () => appTile(d, CALCULATOR));
+  const [x0, y0] = wide(d) ? [360, 52] : [16, 312];
+  const w = d.w - x0 - 16, h = d.h - y0 - 44;
+  const keys = 'Cb%/789*456-123+<0.=';
+  const type = async ks => {
+    for (const k of ks) {
+      const i = keys.indexOf(k);
+      await d.tap(x0 + w * (2 * (i % 4) + 1) / 8, y0 + h * (2 * Math.floor(i / 4) + 1) / 10);
+      await pause(120);
+    }
+    await pause(1200);
+  };
+  const start = await d.body();
+  await type('12*3=');
+  if (SHOTS) await d.shot(path.join(SHOTS, `calc-${orient}-${LANG}.png`));
+  const result = await d.body();
+  if (result === start) throw new Error('the keys did nothing');
+  await type('C6*6=');
+  if (await d.body() === result) throw new Error('the calculation is not shown');
+  await type('C');
+  if (await d.body() !== start) throw new Error('C does not clear');
   await d.context.close();
 }
 
@@ -832,6 +861,8 @@ async function main() {
     () => one('a list keeps its page', () => pageCase(browser, url)),
     () => one('a long paragraph in portrait', () => longParagraphCase(browser, url, 0)),
     () => one('a long paragraph in landscape', () => longParagraphCase(browser, url, 1)),
+    () => one('the calculator in portrait', () => calculatorCase(browser, url, 0)),
+    () => one('the calculator in landscape', () => calculatorCase(browser, url, 1)),
     () => one('lines as paragraphs in portrait', () => splitCase(browser, url, 0)),
     () => one('lines as paragraphs in landscape', () => splitCase(browser, url, 1)),
     FONT ? null : () => one('the degree ring is open', () => degreeCase(browser, url)),

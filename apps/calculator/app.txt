@@ -1,0 +1,11 @@
+name       = 계산기
+name_en    = Calculator
+summary    = 괄호와 퍼센트를 쓰는 사칙연산 계산기
+summary_en = Basic arithmetic with brackets and percent
+author     = JonPark0
+version    = 1.0.0
+api        = 1
+rotate     = yes
+icon       = calculator
+entry      = main.lua
+order      = 32

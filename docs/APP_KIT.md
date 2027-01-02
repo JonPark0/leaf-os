@@ -232,6 +232,14 @@ the microphone is waiting for the user or was denied.
 Both pace their readings with `sys.ms()` and repaint only on a change. Their
 icon sheets come from `tools/icongen/sample_app_icons.sh`.
 
+## Sample: calculator
+
+`apps/calculator/` (계산기): arithmetic with precedence, brackets and percent
+(200 + 10 % is 220). `g.text` has only the system font, so its larger digits are
+icons: `tools/icongen/glyphs.py` adds characters of a TrueType font to an
+`icon.m5i` and prints their widths for the script. `tests/test_calculator.cpp`
+runs the app in the firmware's Lua with a stand-in screen.
+
 ## Publishing to the catalog
 
 Apps under `apps/` in this repository are published to the catalog at

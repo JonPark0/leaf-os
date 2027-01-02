@@ -30,7 +30,7 @@ M5Stack's `M5PaperMono-OTP-Demo` (MIT).
 
 | Font | License | Source |
 |---|---|---|
-| 나눔고딕 (Nanum Gothic) | SIL Open Font License 1.1 | NAVER Corp. — full text in `fonts/Nanum_Gothic/OFL.txt` |
+| 나눔고딕 (Nanum Gothic) | SIL Open Font License 1.1 | NAVER Corp. — full text in `fonts/Nanum_Gothic/OFL.txt`; also the digits in `apps/calculator/icon.m5i` |
 | 나눔명조 / 나눔손글씨 펜 (Nanum Myeongjo / Pen Script) | SIL Open Font License 1.1 | `fonts/Nanum_Myeongjo/OFL.txt`, `fonts/Nanum_Pen_Script/OFL.txt` — SD-card faces |
 | Noto Sans / Noto Serif CJK JP·SC·TC | SIL Open Font License 1.1 | Google — `fonts/Noto_{Sans,Serif}_{JP,SC,TC}/OFL.txt` — SD-card CJK faces |
 
